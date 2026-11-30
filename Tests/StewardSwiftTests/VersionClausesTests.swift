@@ -14,7 +14,7 @@ struct VersionClausesTests {
         let tree = Parser.parse(source: source)
         let lines = SourceLines(source: source)
         return VersionClauses.holdingEveryError(in: tree, lines: lines)
-            .map { $0.map { lines.line(of: $0.poundKeyword) } }
+            .map { $0.map { lines.line(of: $0.clause.poundKeyword) } }
     }
 
     /// Each builds with Swift 6.4.2: the compiler doesn't parse the junk.

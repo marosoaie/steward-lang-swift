@@ -204,7 +204,7 @@ struct SwiftSourceReading: Sendable {
             return .read(
                 rest,
                 ScopedFindings(file: rest, changed: changed, scope: scope),
-                versionClauseLines: clauses.map { lines.line(of: $0.poundKeyword) }
+                versionClauseLines: clauses.map { lines.line(of: $0.clause.poundKeyword) }
             )
         }
     }
