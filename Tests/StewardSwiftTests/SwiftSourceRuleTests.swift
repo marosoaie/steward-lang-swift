@@ -94,6 +94,22 @@ struct SwiftSourceRuleTests {
         #expect(findings.map(\.kind) == [.warning, .message])
     }
 
+    @Test("a comment from a block's directive line into the next is kept, so the rest of the file is still read")
+    func commentAfterDirective() async throws {
+        let source = """
+            #if compiler(>=99) /* for a
+               later compiler */
+            private func (
+            #endif
+            func real() {}
+
+            """
+        let context = try Self.created(["Sources/Later.swift": source])
+        let findings = try await Rule.swiftSource("Functions", Self.everyFunction).evaluate(context)
+        #expect(findings.map(\.kind) == [.warning, .message])
+        #expect(findings.last?.location == Location(path: "Sources/Later.swift", line: 5))
+    }
+
     @Test("syntax errors in an #if block for another platform still skip the file")
     func inactivePlatformBlock() async throws {
         let source = """

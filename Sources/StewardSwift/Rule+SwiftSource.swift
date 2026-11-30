@@ -196,7 +196,7 @@ struct SwiftSourceReading: Sendable {
             let lines = file.sourceLines
             guard let clauses = VersionClauses.holdingEveryError(in: file.syntax, lines: lines),
                   case .success(let rest) = SwiftFile.parseOnThisThread(
-                      source: VersionClauses.blanking(clauses, in: source, lines: lines),
+                      source: VersionClauses.blanking(clauses, in: source),
                       path: changed.path
                   ),
                   !rest.syntax.hasError

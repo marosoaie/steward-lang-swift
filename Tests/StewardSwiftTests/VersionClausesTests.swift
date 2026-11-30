@@ -40,6 +40,8 @@ struct VersionClausesTests {
         ("#if compiler(>=99)\nstruct T {\n#endif\nfunc real() {}\n", [1]),
         ("#if compiler(>=99)\nlet x = {\n#endif\nfunc real() {}\n", [1]),
         ("#if compiler(>=99)\n\(junk)\n#endif\n#if swift(>=99)\n\(junk)\n#endif\n", [1, 4]),
+        // A comment that starts on the directive's line, and ends after it.
+        ("#if compiler(>=99) /* for a later\n   compiler */\n\(junk)\n#endif\n", [1]),
         // A lexical error in the code, too.
         ("#if compiler(>=99)\nlet x = 0xGG\n#endif\n", [1]),
         ("func a() {}\n", []),
@@ -80,7 +82,7 @@ struct VersionClausesTests {
         let tree = Parser.parse(source: source)
         let lines = SourceLines(source: source)
         let clauses = try #require(VersionClauses.holdingEveryError(in: tree, lines: lines))
-        let blanked = VersionClauses.blanking(clauses, in: source, lines: lines)
+        let blanked = VersionClauses.blanking(clauses, in: source)
         let blankLine = String(repeating: " ", count: "private func ( é".utf8.count)
         #expect(blanked == "struct S {\n#if compiler(>=99) // later\n\(blankLine)\n#endif\nfunc real() {}\n}\n")
         #expect(blanked.utf8.count == source.utf8.count)

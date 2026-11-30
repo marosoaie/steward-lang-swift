@@ -18,6 +18,8 @@ enum VersionClauses {
     struct Block {
         /// The clause.
         let clause: IfConfigClauseSyntax
+        /// Where its code starts: at its first token, after any trivia.
+        let start: AbsolutePosition
         /// Where its code ends: at the next clause's directive, or the `#endif`.
         let end: AbsolutePosition
     }
@@ -54,16 +56,17 @@ enum VersionClauses {
                 // What the parser couldn't fit in the last clause sits
                 // before the `#endif`, still in that clause's code.
                 let trailing = isLast ? declaration.unexpectedBetweenClausesAndPoundEndif.map(Syntax.init) : nil
-                let parts = (clause.children(viewMode: .all) + [trailing].compactMap(\.self)).filter(\.hasError)
+                let parts = clause.children(viewMode: .all) + [trailing].compactMap(\.self)
                 guard versioned else {
-                    pending.append(contentsOf: parts)
+                    pending.append(contentsOf: parts.filter(\.hasError))
                     continue
                 }
                 let directiveLine = Self.directiveLine(of: clause, lines: lines)
-                if parts.contains(where: { lines.line(of: $0) > directiveLine }) {
-                    blocks.append(Block(clause: clause, end: end))
+                let code = parts.filter { lines.line(of: $0) > directiveLine }
+                if code.contains(where: \.hasError), let start = code.map(\.positionAfterSkippingLeadingTrivia).min() {
+                    blocks.append(Block(clause: clause, start: start, end: end))
                 }
-                pending.append(contentsOf: parts.filter { lines.line(of: $0) <= directiveLine })
+                pending.append(contentsOf: parts.filter { $0.hasError && lines.line(of: $0) <= directiveLine })
             }
             pending.append(contentsOf: [
                 declaration.unexpectedBeforeClauses.map(Syntax.init),
@@ -76,13 +79,14 @@ enum VersionClauses {
 
     /// `source` with the code of `blocks` blanked: each of its bytes but a
     /// line feed becomes a space, so every line keeps its number, every
-    /// other byte its offset, and the clauses are empty.
-    static func blanking(_ blocks: [Block], in source: String, lines: SourceLines) -> String {
+    /// other byte its offset, and the clauses are empty. The trivia around
+    /// a directive, such as a comment that starts on its line, is kept.
+    static func blanking(_ blocks: [Block], in source: String) -> String {
         let lineFeed = UInt8(ascii: "\n")
         // Imperative: the bytes are rewritten in place, a block at a time.
         var bytes = Array(source.utf8)
         for block in blocks {
-            let start = lines.startOfLine(directiveLine(of: block.clause, lines: lines) + 1) ?? bytes.count
+            let start = Swift.min(block.start.utf8Offset, bytes.count)
             let end = Swift.min(block.end.utf8Offset, bytes.count)
             for index in start..<Swift.max(start, end) where bytes[index] != lineFeed {
                 bytes[index] = UInt8(ascii: " ")
