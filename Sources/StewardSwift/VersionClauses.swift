@@ -42,10 +42,13 @@ enum VersionClauses {
             // An unexpected node, or a token, missing or with a lexical
             // error, is the error itself.
             if node.is(UnexpectedNodesSyntax.self) || erring.isEmpty { return nil }
-            // An `#if` in a postfix chain isn't read past: with its code
-            // left out, the chain would read as something else.
+            // Only an `#if` that stands as a statement or a member is read
+            // past. Elsewhere, as in a postfix chain or a declaration's
+            // attributes, leaving its code out would change what is around
+            // it: the chain, or what the declaration's comment and lines are.
             guard let declaration = node.as(IfConfigDeclSyntax.self),
-                  declaration.parent?.is(PostfixIfConfigExprSyntax.self) != true
+                  declaration.parent?.is(CodeBlockItemSyntax.self) == true
+                    || declaration.parent?.is(MemberBlockItemSyntax.self) == true
             else {
                 pending.append(contentsOf: erring)
                 continue

@@ -70,7 +70,10 @@ struct VersionClausesTests {
         // Lexical errors, on a token that is there.
         "let x = 0xGG\n",
         "func a() {}\n/*",
-        // An `#if` in a postfix chain, whose code can't be left out.
+        // An `#if` in a declaration's attributes, or a postfix chain, whose
+        // code can't be left out.
+        "/// Documented.\n#if compiler(>=99)\n@available(*, introduced: )\n#endif\npublic func f() {}\n",
+        "struct S {\n#if compiler(>=99)\n@available(*, introduced: )\n#endif\nfunc f() {}\n}\n",
         "let x = foo\n#if compiler(>=99)\n.future syntax here ) ]\n#else\n.bar()\n#endif\n",
         "let x = foo\n#if compiler(>=99)\n.future(0xGG)\n#else\n.bar()\n#endif\n",
         // A directive's line is always parsed.
