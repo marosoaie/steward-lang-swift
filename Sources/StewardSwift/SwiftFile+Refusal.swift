@@ -52,6 +52,10 @@ extension SwiftFile {
         /// An earlier parse ran out of time and still runs, so no other
         /// starts until it ends.
         case earlierParseStillRunning
+        /// A bare-slash regex literal (`/…/`) at `line` is followed on its
+        /// line by a comment, or a string or regex literal, that runs onto
+        /// later lines.
+        case regexFollowedAcrossLines(line: Int)
 
         /// What happened, and what an author can change.
         public var description: String {
@@ -84,6 +88,12 @@ extension SwiftFile {
             case .earlierParseStillRunning:
                 """
                 An earlier file's parse ran out of time and still runs, so this file wasn't read.
+                """
+            case .regexFollowedAcrossLines(let line):
+                """
+                Line \(line) has a `/…/` literal followed by a comment or literal that runs onto later \
+                lines, so the lines after it can't be read reliably. Put the comment or literal on a \
+                line of its own.
                 """
             }
         }

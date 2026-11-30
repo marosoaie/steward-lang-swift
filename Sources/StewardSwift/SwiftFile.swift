@@ -127,12 +127,15 @@ public struct SwiftFile: Sendable {
         guard depth <= maximumTreeDepth else {
             return .failure(.syntaxTreeTooDeep(depth: depth, limit: maximumTreeDepth))
         }
-        return .success(SwiftFile(tree: tree, source: source, path: path))
-    }
-
-    private init(tree: SourceFileSyntax, source: String, path: String) {
         let lines = SourceLines(source: source)
         let nodes = Array(tree.preorder())
+        if let line = RegexLines.firstFollowedAcrossLines(in: nodes, of: tree, source: source, lines: lines) {
+            return .failure(.regexFollowedAcrossLines(line: line))
+        }
+        return .success(SwiftFile(tree: tree, nodes: nodes, lines: lines, path: path))
+    }
+
+    private init(tree: SourceFileSyntax, nodes: [Syntax], lines: SourceLines, path: String) {
         let caps = AccessCaps(tree: tree, nodes: nodes)
         sourceLines = lines
         self.path = path
