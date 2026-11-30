@@ -521,9 +521,11 @@ hiding a file:
   inside an inactive `#if compiler(>=…)` block. A Dangerfile that wants
   such skips to fail the check sets `reportingSkipsAs: .failure`.
 - **A file it refuses** is a failure, whatever the skip kind: source
-  nested deeper than the parser reads safely, or a read that runs out of
-  time. A pull request's author writes the source, so the parse is
-  guarded, and a refused file would otherwise hide from every rule:
+  nested deeper than the parser reads safely, a `/…/` literal followed
+  on its line by a comment or literal that runs onto later lines, or a
+  read that runs out of time. A pull request's author writes the
+  source, so the parse is guarded, and a refused file would otherwise
+  hide from every rule:
   > Rule “Async loaders” couldn't read `Sources/Feed/Matrix.swift`. Line 1 nests `[` too deeply, or too often, for the Swift parser to read in bounded time. Split the nested arrays into named constants.
 
 Before each file, a rule logs `Async loaders: checking Sources/Feed/FeedLoader.swift`,

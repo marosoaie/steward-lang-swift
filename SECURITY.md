@@ -46,6 +46,11 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   256 in every build configuration. The package's own walks over the
   tree keep their own stack, so a tree as deep as the source is long
   can't overflow one.
+- **It refuses a regex literal's line that runs on.** The parser reads
+  `/…/` as a regex literal wherever one can start, and a compiler may
+  not. A source in which a comment, or a string or regex literal,
+  starts after a `/…/` on its line and runs onto later lines is
+  refused, since the reading of those lines rests on the literal.
 - **It reads source that isn't valid Swift.** Truncated, mutated or
   damaged source is parsed with the parser's repairs, and
   `syntax.hasError` says so. That isn't a refusal.
@@ -108,8 +113,9 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   128 KiB file of that shape and nine minutes on a 1 MiB one; a debug
   build, as a Dangerfile usually is, is slower.
 - **It can refuse honest source**, rarely: 513 comparisons with no `{`,
-  `}`, `;` or assignment between them, or a run of regex literals holding
-  an unescaped `[`. A refusal fails the rule, so please report one as an
+  `}`, `;` or assignment between them, a run of regex literals holding
+  an unescaped `[`, or a comment or literal that starts on a `/…/`'s
+  line and runs on. A refusal fails the rule, so please report one as an
   ordinary bug.
 - **A parse that runs out of time keeps running.** Nothing can stop the
   thread, so it holds a core until it ends or the run exits, and no other
