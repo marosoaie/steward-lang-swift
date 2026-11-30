@@ -113,7 +113,7 @@ enum VersionClauses {
     static func callsVersion(_ condition: ExprSyntax?) -> Bool {
         condition?.preorder().contains { node in
             node.as(FunctionCallExprSyntax.self)?.calledExpression.as(DeclReferenceExprSyntax.self)
-                .map { versionCalls.contains($0.baseName.text) } == true
+                .map { versionCalls.contains($0.baseName.unescapedText) } == true
         } == true
     }
 
