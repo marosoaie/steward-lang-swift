@@ -52,10 +52,32 @@ struct SwiftSourceRuleTests {
             == [.skipped("Sources/Never.swift", "with syntax errors", by: "Functions", as: kind)])
     }
 
-    @Test("a file that builds can still be skipped: code for a later compiler in an inactive #if compiler block")
+    @Test("code for a later compiler in an #if compiler block is a warning at the block, and the rest is checked")
     func inactiveCompilerBlock() async throws {
         let source = """
             #if compiler(>=99)
+            let x = future syntax here ) ]
+            #endif
+            func a() {}
+
+            """
+        let context = try Self.created(["Sources/Later.swift": source])
+        #expect(try await Rule.swiftSource("Functions", Self.everyFunction).evaluate(context) == [
+            .warning(
+                """
+                Rule “Functions” skipped the `#if` block at line 1 of `Sources/Later.swift`, with syntax errors: \
+                a compiler reads it only at the version its condition names, so code in it may be missed.
+                """,
+                at: Location(path: "Sources/Later.swift", line: 1)
+            ),
+            .message("a", at: Location(path: "Sources/Later.swift", line: 4)),
+        ])
+    }
+
+    @Test("syntax errors in an #if block for another platform still skip the file")
+    func inactivePlatformBlock() async throws {
+        let source = """
+            #if os(Windows)
             let x = future syntax here ) ]
             #endif
             func a() {}
@@ -158,6 +180,7 @@ struct SwiftSourceRuleTests {
             "Sources/A.swift": Self.good,
             "Sources/Broken.swift": Self.broken,
             "Sources/Deep.swift": Self.deep,
+            "Sources/Later.swift": "#if compiler(>=99)\nlet x = ) ]\n#endif\n",
         ])
         let outcome = await SwiftRules.run(on: context)
         #expect(outcome.log.contains("""
@@ -165,10 +188,12 @@ struct SwiftSourceRuleTests {
             Functions: checking Sources/Broken.swift
             Functions: skipped Sources/Broken.swift, with syntax errors
             Functions: checking Sources/Deep.swift
+            Functions: checking Sources/Later.swift
+            Functions: read Sources/Later.swift past syntax errors in `#if` blocks for another compiler, at line 1
 
             """), "\(outcome.log)")
         #expect(outcome.exitStatus == 1)
-        #expect(outcome.report?.findings.map(\.kind) == [.message, .warning, .failure])
+        #expect(outcome.report?.findings.map(\.kind) == [.message, .warning, .failure, .warning])
     }
 
     /// Waits up to ten seconds for `gate`'s runaway to end.

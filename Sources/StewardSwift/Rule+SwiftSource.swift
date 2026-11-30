@@ -128,11 +128,13 @@ struct SwiftSourceReading: Sendable {
         self.check = check
     }
 
-    /// A file as the reading leaves it, within the time limit.
+    /// A file as the reading leaves it, within the time limit. A file read
+    /// comes with the lines of the `#if` clauses whose syntax errors it was
+    /// read past (`VersionClauses`).
     enum Read: Sendable {
         case refused(SwiftFile.Refusal)
         case damaged
-        case read(SwiftFile, ScopedFindings)
+        case read(SwiftFile, ScopedFindings, versionClauseLines: [Int])
     }
 
     /// A file as the check leaves it.
@@ -140,7 +142,7 @@ struct SwiftSourceReading: Sendable {
         case refused(SwiftFile.Refusal)
         case damaged
         case threw(any Error)
-        case checked([Finding])
+        case checked([Finding], versionClauseLines: [Int])
     }
 
     func findings(for changed: ChangedFile, log: Log) async throws -> [Finding] {
@@ -168,8 +170,14 @@ struct SwiftSourceReading: Sendable {
             return [.skipped(changed.path, "with syntax errors", by: rule, as: skipKind)]
         case .threw(let error):
             throw error
-        case .checked(let findings):
-            return findings
+        case .checked(let findings, let lines):
+            if !lines.isEmpty {
+                log.write("""
+                    \(rule): read \(changed.path) past syntax errors in `#if` blocks for another compiler, \
+                    at line \(lines.map(String.init).joined(separator: ", "))
+                    """)
+            }
+            return lines.map { versionClause(changed.path, line: $0) } + findings
         }
     }
 
@@ -178,11 +186,17 @@ struct SwiftSourceReading: Sendable {
     static func read(_ source: String, _ changed: ChangedFile, scope: SwiftSourceScope) -> Read {
         switch SwiftFile.parseOnThisThread(source: source, path: changed.path) {
         case .failure(let refusal):
-            .refused(refusal)
-        case .success(let file) where file.syntax.hasError:
-            .damaged
+            return .refused(refusal)
         case .success(let file):
-            .read(file, ScopedFindings(file: file, changed: changed, scope: scope))
+            // Errors only in code a later compiler reads don't keep the
+            // rest of the file from the check.
+            let clauses = file.syntax.hasError ? VersionClauses.holdingEveryError(in: file.syntax) : []
+            guard let clauses else { return .damaged }
+            return .read(
+                file,
+                ScopedFindings(file: file, changed: changed, scope: scope),
+                versionClauseLines: clauses.compactMap { file.location(of: $0.poundKeyword).line }
+            )
         }
     }
 
@@ -198,13 +212,27 @@ struct SwiftSourceReading: Sendable {
             return .refused(refusal)
         case .damaged:
             return .damaged
-        case .read(let file, let scoped):
+        case .read(let file, let scoped, let lines):
             do {
-                return .checked(scoped.kept(try check(file, log)))
+                return .checked(scoped.kept(try check(file, log)), versionClauseLines: lines)
             } catch {
                 return .threw(error)
             }
         }
+    }
+
+    /// The warning for an `#if` block with syntax errors that a compiler
+    /// reads only at the version its condition names, at its line: the
+    /// rest of the file is checked, and code in the block may be missed.
+    private func versionClause(_ path: String, line: Int) -> Finding {
+        .warning(
+            """
+            Rule “\(Markdown.escaped(rule))” skipped the `#if` block at line \(line) of \(Markdown.codeSpan(path)), \
+            with syntax errors: a compiler reads it only at the version its condition names, so code in it may \
+            be missed.
+            """,
+            at: Location(path: path, line: line)
+        )
     }
 
     /// The failure for a file `SwiftFile` refused, at the file.

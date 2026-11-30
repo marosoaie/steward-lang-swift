@@ -518,8 +518,13 @@ hiding a file:
 
   and in the log, `Async loaders: skipped Sources/Feed/Draft.swift, with syntax errors`.
   A file that builds can have syntax errors: code for a later compiler
-  inside an inactive `#if compiler(>=…)` block. A Dangerfile that wants
-  such skips to fail the check sets `reportingSkipsAs: .failure`.
+  inside an inactive `#if compiler(>=…)` block, which the compiler
+  doesn't parse. When every error is in such a block, one whose
+  condition, or an earlier one's in the same `#if`, calls `compiler`,
+  `swift` or `_compiler_version`, the rule checks the rest of the file
+  and reports each block as a warning, since code in it isn't read. A
+  Dangerfile that wants skips to fail the check sets
+  `reportingSkipsAs: .failure`.
 - **A file it refuses** is a failure, whatever the skip kind: source
   nested deeper than the parser reads safely, or a read that runs out of
   time. A pull request's author writes the source, so the parse is
