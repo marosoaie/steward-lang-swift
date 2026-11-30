@@ -42,6 +42,10 @@ struct VersionClausesTests {
         ("#if compiler(>=99)\n\(junk)\n#endif\n#if swift(>=99)\n\(junk)\n#endif\n", [1, 4]),
         // A comment that starts on the directive's line, and ends after it.
         ("#if compiler(>=99) /* for a later\n   compiler */\n\(junk)\n#endif\n", [1]),
+        // Junk before an `#else`, in the clause before it. (An unclosed
+        // `{` there leads swift-syntax 602 past the `#endif`, and the file
+        // is skipped.)
+        ("#if compiler(>=99)\nlet x = future syntax here ) ]\n#else\nfunc b() {}\n#endif\n", [1]),
         // A lexical error in the code, too.
         ("#if compiler(>=99)\nlet x = 0xGG\n#endif\n", [1]),
         ("func a() {}\n", []),
@@ -66,6 +70,9 @@ struct VersionClausesTests {
         // Lexical errors, on a token that is there.
         "let x = 0xGG\n",
         "func a() {}\n/*",
+        // An `#if` in a postfix chain, whose code can't be left out.
+        "let x = foo\n#if compiler(>=99)\n.future syntax here ) ]\n#else\n.bar()\n#endif\n",
+        "let x = foo\n#if compiler(>=99)\n.future(0xGG)\n#else\n.bar()\n#endif\n",
         // A directive's line is always parsed.
         "#if compiler(>=99) )\nfunc a() {}\n#endif\n",
         "#if compiler(<99)\nfunc a() {}\n#else garbage\nfunc b() {}\n#endif\n",

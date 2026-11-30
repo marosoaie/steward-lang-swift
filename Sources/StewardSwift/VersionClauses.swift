@@ -42,7 +42,11 @@ enum VersionClauses {
             // An unexpected node, or a token, missing or with a lexical
             // error, is the error itself.
             if node.is(UnexpectedNodesSyntax.self) || erring.isEmpty { return nil }
-            guard let declaration = node.as(IfConfigDeclSyntax.self) else {
+            // An `#if` in a postfix chain isn't read past: with its code
+            // left out, the chain would read as something else.
+            guard let declaration = node.as(IfConfigDeclSyntax.self),
+                  declaration.parent?.is(PostfixIfConfigExprSyntax.self) != true
+            else {
                 pending.append(contentsOf: erring)
                 continue
             }
@@ -50,13 +54,18 @@ enum VersionClauses {
             var versioned = false
             for (index, clause) in clauses.enumerated() {
                 versioned = versioned || callsVersion(clause.condition)
-                let isLast = index == clauses.count - 1
-                let end = isLast ? declaration.poundEndif.positionAfterSkippingLeadingTrivia
-                    : clauses[index + 1].poundKeyword.positionAfterSkippingLeadingTrivia
-                // What the parser couldn't fit in the last clause sits
-                // before the `#endif`, still in that clause's code.
-                let trailing = isLast ? declaration.unexpectedBetweenClausesAndPoundEndif.map(Syntax.init) : nil
-                let parts = clause.children(viewMode: .all) + [trailing].compactMap(\.self)
+                let next = clauses.indices.contains(index + 1) ? clauses[index + 1] : nil
+                let end = next?.poundKeyword.positionAfterSkippingLeadingTrivia
+                    ?? declaration.poundEndif.positionAfterSkippingLeadingTrivia
+                // What the parser couldn't fit in a clause sits before the
+                // next directive, or the `#endif`: still that clause's code.
+                let trailing: Syntax? = if let next {
+                    next.unexpectedBeforePoundKeyword.map(Syntax.init)
+                } else {
+                    declaration.unexpectedBetweenClausesAndPoundEndif.map(Syntax.init)
+                }
+                let leading = clause.unexpectedBeforePoundKeyword?.id
+                let parts = clause.children(viewMode: .all).filter { $0.id != leading } + [trailing].compactMap(\.self)
                 guard versioned else {
                     pending.append(contentsOf: parts.filter(\.hasError))
                     continue
@@ -68,8 +77,10 @@ enum VersionClauses {
                 }
                 pending.append(contentsOf: parts.filter { $0.hasError && lines.line(of: $0) <= directiveLine })
             }
+            // What comes before the `#if` is no clause's code.
             pending.append(contentsOf: [
                 declaration.unexpectedBeforeClauses.map(Syntax.init),
+                clauses.first?.unexpectedBeforePoundKeyword.map(Syntax.init),
                 Syntax(declaration.poundEndif),
                 declaration.unexpectedAfterPoundEndif.map(Syntax.init),
             ].compactMap(\.self).filter(\.hasError))
