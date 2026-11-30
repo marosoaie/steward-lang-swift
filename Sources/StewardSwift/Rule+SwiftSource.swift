@@ -187,15 +187,24 @@ struct SwiftSourceReading: Sendable {
         switch SwiftFile.parseOnThisThread(source: source, path: changed.path) {
         case .failure(let refusal):
             return .refused(refusal)
+        case .success(let file) where !file.syntax.hasError:
+            return .read(file, ScopedFindings(file: file, changed: changed, scope: scope), versionClauseLines: [])
         case .success(let file):
             // Errors only in code a later compiler reads don't keep the
-            // rest of the file from the check.
-            let clauses = file.syntax.hasError ? VersionClauses.holdingEveryError(in: file.syntax) : []
-            guard let clauses else { return .damaged }
+            // rest of the file from the check: that code is blanked, and
+            // the file read again, with every line where it was.
+            let lines = file.sourceLines
+            guard let clauses = VersionClauses.holdingEveryError(in: file.syntax, lines: lines),
+                  case .success(let rest) = SwiftFile.parseOnThisThread(
+                      source: VersionClauses.blanking(clauses, in: source, lines: lines),
+                      path: changed.path
+                  ),
+                  !rest.syntax.hasError
+            else { return .damaged }
             return .read(
-                file,
-                ScopedFindings(file: file, changed: changed, scope: scope),
-                versionClauseLines: clauses.compactMap { file.location(of: $0.poundKeyword).line }
+                rest,
+                ScopedFindings(file: rest, changed: changed, scope: scope),
+                versionClauseLines: clauses.map { lines.line(of: $0.poundKeyword) }
             )
         }
     }

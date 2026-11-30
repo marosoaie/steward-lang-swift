@@ -521,8 +521,10 @@ hiding a file:
   inside an inactive `#if compiler(>=…)` block, which the compiler
   doesn't parse. When every error is in such a block, one whose
   condition, or an earlier one's in the same `#if`, calls `compiler`,
-  `swift` or `_compiler_version`, the rule checks the rest of the file
-  and reports each block as a warning, since code in it isn't read. A
+  `swift` or `_compiler_version`, the rule checks the rest of the file,
+  with the block's code left out and every line where it was, and
+  reports each block as a warning, since code in it isn't read. An error
+  on a directive's own line still skips the file. A
   Dangerfile that wants skips to fail the check sets
   `reportingSkipsAs: .failure`.
 - **A file it refuses** is a failure, whatever the skip kind: source

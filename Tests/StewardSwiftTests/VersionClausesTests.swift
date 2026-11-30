@@ -13,7 +13,8 @@ struct VersionClausesTests {
     static func lines(_ source: String) -> [Int]? {
         let tree = Parser.parse(source: source)
         let lines = SourceLines(source: source)
-        return VersionClauses.holdingEveryError(in: tree).map { $0.map { lines.line(of: $0.poundKeyword) } }
+        return VersionClauses.holdingEveryError(in: tree, lines: lines)
+            .map { $0.map { lines.line(of: $0.poundKeyword) } }
     }
 
     /// Each builds with Swift 6.4.2: the compiler doesn't parse the junk.
@@ -39,6 +40,8 @@ struct VersionClausesTests {
         ("#if compiler(>=99)\nstruct T {\n#endif\nfunc real() {}\n", [1]),
         ("#if compiler(>=99)\nlet x = {\n#endif\nfunc real() {}\n", [1]),
         ("#if compiler(>=99)\n\(junk)\n#endif\n#if swift(>=99)\n\(junk)\n#endif\n", [1, 4]),
+        // A lexical error in the code, too.
+        ("#if compiler(>=99)\nlet x = 0xGG\n#endif\n", [1]),
         ("func a() {}\n", []),
     ]
 
@@ -58,11 +61,30 @@ struct VersionClausesTests {
         "#if compiler(>=99)\nfunc a() {}\n#endif\n\(junk)\n",
         "#if compiler(>=99)\nfunc a() {}\n",
         "func a( {\n",
+        // Lexical errors, on a token that is there.
+        "let x = 0xGG\n",
+        "func a() {}\n/*",
+        // A directive's line is always parsed.
+        "#if compiler(>=99) )\nfunc a() {}\n#endif\n",
+        "#if compiler(<99)\nfunc a() {}\n#else garbage\nfunc b() {}\n#endif\n",
     ]
 
     @Test("errors anywhere else keep the file from the check", arguments: notReadPastSources)
     func notReadPast(source: String) {
         #expect(Self.lines(source) == nil)
+    }
+
+    @Test("blanking a block keeps every line, and leaves a source with no error")
+    func blanking() throws {
+        let source = "struct S {\n#if compiler(>=99) // later\nprivate func ( é\n#endif\nfunc real() {}\n}\n"
+        let tree = Parser.parse(source: source)
+        let lines = SourceLines(source: source)
+        let clauses = try #require(VersionClauses.holdingEveryError(in: tree, lines: lines))
+        let blanked = VersionClauses.blanking(clauses, in: source, lines: lines)
+        let blankLine = String(repeating: " ", count: "private func ( é".utf8.count)
+        #expect(blanked == "struct S {\n#if compiler(>=99) // later\n\(blankLine)\n#endif\nfunc real() {}\n}\n")
+        #expect(blanked.utf8.count == source.utf8.count)
+        #expect(!Parser.parse(source: blanked).hasError)
     }
 
     @Test("an #endif mid-line ends the block, as the compiler reads it, so code after it is read")

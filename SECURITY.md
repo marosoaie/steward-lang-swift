@@ -66,8 +66,8 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   `#if compiler(>=…)` block, so a file that builds can hold one. Errors
   only in such blocks, whose condition, or an earlier one's in the same
   `#if`, names a compiler version, don't skip the file: the rule checks
-  the rest and reports each block as a warning, since code in it isn't
-  read. Wherever the compiler parses such a block after all, its errors
+  the rest, with the block's code left out, and reports each block as a
+  warning, since code in it isn't read. Wherever the compiler parses such a block after all, its errors
   fail the build. Other errors skip the file, and the skip shows in the
   summary; a Dangerfile that wants it to fail the check sets
   `reportingSkipsAs: .failure`.

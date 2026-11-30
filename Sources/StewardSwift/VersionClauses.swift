@@ -10,46 +10,64 @@ import SwiftSyntax
 /// this package's parser reads as syntax errors. A clause counts here when
 /// its own condition, or an earlier clause's in the same `#if`, holds
 /// such a call: wherever the compiler parses one of those clauses after
-/// all, an error in it fails the build.
+/// all, an error in it fails the build. Its code is what follows the line
+/// of its directive; the directive's line itself is always parsed.
 enum VersionClauses {
     /// The functions whose calls in a condition name a compiler's version.
     static let versionCalls: Set<String> = ["compiler", "swift", "_compiler_version"]
 
     /// The clauses that hold `syntax`'s errors, outermost and in source
     /// order, when every error is in the code of a clause that counts; nil
-    /// when one is anywhere else, such as in a condition.
-    static func holdingEveryError(in syntax: some SyntaxProtocol) -> [IfConfigClauseSyntax]? {
+    /// when one is anywhere else, a directive's line included.
+    static func holdingEveryError(in syntax: some SyntaxProtocol, lines: SourceLines) -> [IfConfigClauseSyntax]? {
+        guard syntax.hasError else { return [] }
         var clauses: [IfConfigClauseSyntax] = []
         var pending = [Syntax(syntax)]
         // Imperative: the stack is the walk's state, it never recurses, and
         // it stops at the first error outside such a clause. It walks only
         // the parts that hold an error.
         while let node = pending.popLast() {
-            if node.is(UnexpectedNodesSyntax.self) || node.as(TokenSyntax.self)?.presence == .missing {
-                return nil
-            }
+            let erring = node.children(viewMode: .all).filter(\.hasError)
+            // An unexpected node, or a token, missing or with a lexical
+            // error, is the error itself.
+            if node.is(UnexpectedNodesSyntax.self) || erring.isEmpty { return nil }
             guard let list = node.as(IfConfigClauseListSyntax.self) else {
-                pending.append(contentsOf: node.children(viewMode: .all).filter(\.hasError))
+                pending.append(contentsOf: erring)
                 continue
             }
             var versioned = false
             for clause in list {
                 versioned = versioned || callsVersion(clause.condition)
-                let erring = clause.children(viewMode: .all).filter(\.hasError)
+                let parts = clause.children(viewMode: .all).filter(\.hasError)
                 guard versioned else {
-                    pending.append(contentsOf: erring)
+                    pending.append(contentsOf: parts)
                     continue
                 }
-                // The clause's code is what follows its condition, or its
-                // `#else`.
-                let codeStart = clause.condition?.endPosition ?? clause.poundKeyword.endPosition
-                if erring.contains(where: { $0.position >= codeStart }) {
+                let directiveLine = Self.directiveLine(of: clause, lines: lines)
+                if parts.contains(where: { lines.line(of: $0) > directiveLine }) {
                     clauses.append(clause)
                 }
-                pending.append(contentsOf: erring.filter { $0.position < codeStart })
+                pending.append(contentsOf: parts.filter { lines.line(of: $0) <= directiveLine })
             }
         }
         return clauses.sorted { $0.position < $1.position }
+    }
+
+    /// `source` with the code of `clauses` blanked: each of its bytes but a
+    /// line feed becomes a space, so every line keeps its number, every
+    /// other byte its offset, and the clauses are empty.
+    static func blanking(_ clauses: [IfConfigClauseSyntax], in source: String, lines: SourceLines) -> String {
+        let lineFeed = UInt8(ascii: "\n")
+        // Imperative: the bytes are rewritten in place, a clause at a time.
+        var bytes = Array(source.utf8)
+        for clause in clauses {
+            let start = lines.startOfLine(directiveLine(of: clause, lines: lines) + 1) ?? bytes.count
+            let end = Swift.min(clause.endPositionBeforeTrailingTrivia.utf8Offset, bytes.count)
+            for index in start..<Swift.max(start, end) where bytes[index] != lineFeed {
+                bytes[index] = UInt8(ascii: " ")
+            }
+        }
+        return String(decoding: bytes, as: UTF8.self)
     }
 
     /// Whether `condition` calls one of `versionCalls`.
@@ -58,5 +76,12 @@ enum VersionClauses {
             node.as(FunctionCallExprSyntax.self)?.calledExpression.as(DeclReferenceExprSyntax.self)
                 .map { versionCalls.contains($0.baseName.text) } == true
         } == true
+    }
+
+    /// The last line of `clause`'s directive: its `#if` or `#elseif` and
+    /// condition, or its `#else`.
+    private static func directiveLine(of clause: IfConfigClauseSyntax, lines: SourceLines) -> Int {
+        let directive = clause.condition.map(Syntax.init) ?? Syntax(clause.poundKeyword)
+        return lines.line(atUTF8Offset: Swift.max(0, directive.endPositionBeforeTrailingTrivia.utf8Offset - 1))
     }
 }

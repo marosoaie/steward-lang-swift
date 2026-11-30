@@ -74,6 +74,26 @@ struct SwiftSourceRuleTests {
         ])
     }
 
+    @Test("the check never sees a block's code it reads past, so a damaged declaration there makes no finding")
+    func damagedDeclarationInBlock() async throws {
+        let source = """
+            struct S {
+            #if compiler(>=99)
+                private func (
+            #endif
+                func real() {}
+            }
+
+            """
+        let context = try Self.created(["Sources/Later.swift": source])
+        let findings = try await Rule.swiftSource("Functions", Self.everyFunction).evaluate(context)
+        #expect(findings.map(\.location) == [
+            Location(path: "Sources/Later.swift", line: 2),
+            Location(path: "Sources/Later.swift", line: 5),
+        ])
+        #expect(findings.map(\.kind) == [.warning, .message])
+    }
+
     @Test("syntax errors in an #if block for another platform still skip the file")
     func inactivePlatformBlock() async throws {
         let source = """

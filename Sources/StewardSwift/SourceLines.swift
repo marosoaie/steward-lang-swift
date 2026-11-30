@@ -38,6 +38,12 @@ struct SourceLines: Sendable {
         return low + 1
     }
 
+    /// The UTF-8 offset at which the 1-based `line` starts, or nil past the
+    /// last line.
+    func startOfLine(_ line: Int) -> Int? {
+        starts.indices.contains(line - 1) ? starts[line - 1] : nil
+    }
+
     /// The 1-based column of the byte at `offset`, in bytes from the start
     /// of its line.
     func column(atUTF8Offset offset: Int) -> Int {
