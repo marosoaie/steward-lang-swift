@@ -63,14 +63,19 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   and the rule's check never sees it. So a pull request can keep a file
   from every Swift rule with a syntax error, and the build fails on most
   of those. Not on all: the compiler doesn't parse an inactive
-  `#if compiler(>=…)` block, so a file that builds can hold one. Errors
-  only in such blocks, whose condition, or an earlier one's in the same
-  `#if`, names a compiler version, don't skip the file: the rule checks
-  the rest, with the block's code left out, and reports each block as a
-  warning, since code in it isn't read. Wherever the compiler parses such a block after all, its errors
-  fail the build. Other errors skip the file, and the skip shows in the
-  summary; a Dangerfile that wants it to fail the check sets
-  `reportingSkipsAs: .failure`.
+  `#if compiler(>=…)` block, so a file that builds can hold one. When
+  every error is in such a block, one that stands as a statement or a
+  member and whose condition, or an earlier one's in the same `#if`,
+  names a compiler version, the rule checks the rest of the file with
+  the block's code left out, and the block is a skip of its own, at its
+  line. The parser and the compiler can read such a block differently,
+  so the compiler may build code the rule left out: the skip is the
+  notice. Other errors skip the file, among them one on a
+  directive's line, one in an `#if` in a postfix chain or in a
+  declaration's attributes, and, with swift-syntax 602, an unclosed `{`
+  before an `#else`. Every skip shows in the summary; only
+  `reportingSkipsAs: .failure` keeps a pull request from passing with
+  one.
 - **It names each file before reading it.** Each rule logs
   "<rule>: checking <path>" before it reads a file, and rules run one
   after another, so the log of a run that dies names the rule and the file

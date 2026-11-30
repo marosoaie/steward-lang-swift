@@ -49,6 +49,9 @@ struct VersionClausesTests {
         // `{` there leads swift-syntax 602 past the `#endif`, and the file
         // is skipped.)
         ("#if compiler(>=99)\nlet x = future syntax here ) ]\n#else\nfunc b() {}\n#endif\n", [1]),
+        ("#if compiler(>=99)\nlet x = future syntax here ) ]\n#elseif os(macOS)\nfunc b() {}\n#endif\n", [1]),
+        ("#if compiler(>=99)\n)\n#else\n#endif\nclass Loose {}\n", [1]),
+        ("#if compiler(>=99)\n)\n#elseif os(macOS)\nfunc b() {}\n#endif\nclass Loose {}\n", [1]),
         // A lexical error in the code, too.
         ("#if compiler(>=99)\nlet x = 0xGG\n#endif\n", [1]),
         ("func a() {}\n", []),

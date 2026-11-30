@@ -9,10 +9,10 @@ import SwiftSyntax
 /// it. So a file that builds can hold code for a later compiler, which
 /// this package's parser reads as syntax errors. A clause counts here when
 /// its own condition, or an earlier clause's in the same `#if`, holds
-/// such a call: wherever the compiler parses one of those clauses after
-/// all, an error in it fails the build. Its code runs from the line after
-/// its directive to the next clause's directive or the `#endif`; the
-/// directive's line itself is always parsed.
+/// such a call. Its code runs from the line after its directive to the
+/// next clause's directive or the `#endif`; the directive's line itself
+/// is always parsed. The parser and a compiler can still read such a
+/// clause differently, so a clause left out is reported as a skip.
 enum VersionClauses {
     /// A clause that counts, and holds errors in its code.
     struct Block {

@@ -52,8 +52,11 @@ struct SwiftSourceRuleTests {
             == [.skipped("Sources/Never.swift", "with syntax errors", by: "Functions", as: kind)])
     }
 
-    @Test("code for a later compiler in an #if compiler block is a warning at the block, and the rest is checked")
-    func inactiveCompilerBlock() async throws {
+    @Test(
+        "code for a later compiler in an #if compiler block is a skip of the rule's kind, and the rest is checked",
+        arguments: [Finding.Kind.warning, .message, .failure]
+    )
+    func inactiveCompilerBlock(kind: Finding.Kind) async throws {
         let source = """
             #if compiler(>=99)
             let x = future syntax here ) ]
@@ -62,13 +65,16 @@ struct SwiftSourceRuleTests {
 
             """
         let context = try Self.created(["Sources/Later.swift": source])
-        #expect(try await Rule.swiftSource("Functions", Self.everyFunction).evaluate(context) == [
-            .warning(
-                """
-                Rule “Functions” skipped the `#if` block at line 1 of `Sources/Later.swift`, with syntax errors: \
-                a compiler reads it only at the version its condition names, so code in it may be missed.
-                """,
-                at: Location(path: "Sources/Later.swift", line: 1)
+        let rule = Rule.swiftSource("Functions", reportingSkipsAs: kind, Self.everyFunction)
+        #expect(try await rule.evaluate(context) == [
+            Finding(
+                kind: kind,
+                text: """
+                    Rule “Functions” skipped the `#if` block at line 1 of `Sources/Later.swift`, with syntax errors: \
+                    code in it isn't checked. Its condition names a compiler version, so it may hold code for \
+                    another compiler.
+                    """,
+                location: Location(path: "Sources/Later.swift", line: 1)
             ),
             .message("a", at: Location(path: "Sources/Later.swift", line: 4)),
         ])

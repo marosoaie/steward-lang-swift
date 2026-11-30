@@ -230,17 +230,20 @@ struct SwiftSourceReading: Sendable {
         }
     }
 
-    /// The warning for an `#if` block with syntax errors that a compiler
-    /// reads only at the version its condition names, at its line: the
-    /// rest of the file is checked, and code in the block may be missed.
+    /// The skip of an `#if` block with syntax errors whose condition names a
+    /// compiler version, at its line, of the rule's skip kind: the rest of
+    /// the file is checked, and code in the block isn't. The parser and a
+    /// compiler can read such a block differently, so a compiler may build
+    /// code the rule leaves out.
     private func versionClause(_ path: String, line: Int) -> Finding {
-        .warning(
-            """
-            Rule “\(Markdown.escaped(rule))” skipped the `#if` block at line \(line) of \(Markdown.codeSpan(path)), \
-            with syntax errors: a compiler reads it only at the version its condition names, so code in it may \
-            be missed.
-            """,
-            at: Location(path: path, line: line)
+        Finding(
+            kind: skipKind,
+            text: """
+                Rule “\(Markdown.escaped(rule))” skipped the `#if` block at line \(line) of \
+                \(Markdown.codeSpan(path)), with syntax errors: code in it isn't checked. Its condition names a \
+                compiler version, so it may hold code for another compiler.
+                """,
+            location: Location(path: path, line: line)
         )
     }
 
