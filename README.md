@@ -525,8 +525,9 @@ hiding a file:
   rule checks the rest of the file, with the block's code left out and
   every line where it was, and reports the block as a skip at its line.
   Any other error skips the file: one on a directive's own line, one in
-  an `#if` in a postfix chain or in a declaration's attributes, and, with
-  swift-syntax 602, an unclosed `{` before an `#else`. So a file that
+  an `#if` in a postfix chain, in a declaration's attributes or in a
+  `switch`, and, with swift-syntax 602, an unclosed `{` before an
+  `#else`. So a file that
   builds can still keep code from every rule with a skip; a Dangerfile
   that wants skips to fail the check sets `reportingSkipsAs: .failure`.
 - **A file it refuses** is a failure, whatever the skip kind: source

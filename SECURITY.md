@@ -71,9 +71,9 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   line. The parser and the compiler can read such a block differently,
   so the compiler may build code the rule left out: the skip is the
   notice. Other errors skip the file, among them one on a
-  directive's line, one in an `#if` in a postfix chain or in a
-  declaration's attributes, and, with swift-syntax 602, an unclosed `{`
-  before an `#else`. Every skip shows in the summary; only
+  directive's line, one in an `#if` in a postfix chain, in a
+  declaration's attributes or in a `switch`, and, with swift-syntax 602,
+  an unclosed `{` before an `#else`. Every skip shows in the summary; only
   `reportingSkipsAs: .failure` keeps a pull request from passing with
   one.
 - **It names each file before reading it.** Each rule logs
