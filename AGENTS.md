@@ -219,7 +219,12 @@ one construct. `Rule.swiftSource` makes it a failure whatever the rule's
 read, and `syntax.hasError` says so; `Rule.swiftSource` skips it, a
 finding of the rule's skip kind, since its checks would read a damaged
 tree. A file that builds can have syntax errors: code for a later
-compiler inside an inactive `#if compiler(>=…)`.
+compiler inside an inactive `#if compiler(>=…)`. So the rule skips the
+file unless every error is in an `#if` block, standing as a statement or
+a member, whose condition, or an earlier one's in the same `#if`, names
+a compiler version: then it checks the rest of the file and reports each
+block as a finding of its skip kind. The skip kind is a failure unless
+the rule says otherwise, so a skip can't let a pull request pass.
 
 The robustness tests read real files whole, cut short and mutated, from a
 corpus: this package's own files and swift-argument-parser's, downloaded
