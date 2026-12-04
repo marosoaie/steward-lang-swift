@@ -117,6 +117,14 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   an unescaped `[`, or a comment or literal that starts on a `/…/`'s
   line and runs on. A refusal fails the rule, so please report one as an
   ordinary bug.
+- **A `/…/` literal's own line, in Swift 5 mode.** The regex-line
+  refusal covers the lines after such a literal, not its own. A target
+  built in the Swift 5 language mode without bare-slash regex literals
+  may not read a `/…/` as a regex where the parser does, so code later
+  on that line can be built while the rules read it as part of the
+  literal. A target in the Swift 6 mode, or one that enables the
+  `BareSlashRegexLiterals` upcoming feature, reads `/…/` as the parser
+  does.
 - **A parse that runs out of time keeps running.** Nothing can stop the
   thread, so it holds a core until it ends or the run exits, and no other
   file is parsed meanwhile: each is refused, a failure of every Swift rule
