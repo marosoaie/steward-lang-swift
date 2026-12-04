@@ -31,8 +31,10 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
 ## What SwiftFile does
 
 - **It refuses what it can't read safely.** A scan of the bytes, before
-  parsing, refuses a source that nests `[`, `<`, `#if` or interpolations
-  past fixed limits. After parsing, a source that went past the parser's
+  parsing, refuses a source that nests `[`, `<`, `#if`, interpolations,
+  `? :` operators, keywords that wrap what follows (`try`, `await`, `if`,
+  `switch` and the like), `let` and `var` in a pattern, or `->` function
+  types past fixed limits. After parsing, a source that went past the parser's
   nesting limit is refused, since the parser leaves the rest of such a
   file unread, and so is a tree deeper than 512 levels, so that a rule's
   own recursive walk has the stack for it on any thread. A parse
@@ -88,10 +90,10 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   was cancelled or timed out or the token can't write, as on a fork's
   pull request; before it, an earlier push's summary stayed as it was,
   and a first push got none. The log's last "checking" line names the
-  rule and the file. The containment is
-  parsing in a process of its own, which needs a hook in Steward;
-  whether rules that read pull requests' files wait for it is the
-  maintainer's call.
+  rule and the file. The parse runs in the Dangerfile's own process, and
+  nothing there contains a stack overflow: the scan is the only guard,
+  by the maintainer's choice, so a source that puts it out of step, or
+  nests a shape it doesn't count, can still end the run.
 - **A rule's check has no time limit.** A hostile file can make a check
   that's slower than linear take long, and the job then runs to the
   workflow's limit: six hours unless the workflow sets `timeout-minutes`.
@@ -108,9 +110,13 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   128 KiB file of that shape and nine minutes on a 1 MiB one; a debug
   build, as a Dangerfile usually is, is slower.
 - **It can refuse honest source**, rarely: 513 comparisons with no `{`,
-  `}`, `;` or assignment between them, or a run of regex literals holding
-  an unescaped `[`. A refusal fails the rule, so please report one as an
-  ordinary bug.
+  `}`, `;` or assignment between them, a run of regex literals holding
+  an unescaped `[`, an `else if` chain of more than 511 branches, a tuple
+  of more than 512 function types, 513 `let` or `var` in a row, or, since
+  one pass reads literals and comments as code, more than 512 of the
+  words it counts in a multi-line string or a block comment that follows
+  an `if`, `switch` or `repeat` whose statement hasn't ended. A refusal
+  fails the rule, so please report one as an ordinary bug.
 - **A parse that runs out of time keeps running.** Nothing can stop the
   thread, so it holds a core until it ends or the run exits, and no other
   file is parsed meanwhile: each is refused, a failure of every Swift rule

@@ -1,6 +1,9 @@
 extension SwiftFile {
     /// A shape whose nesting swift-syntax's parser can't read within
     /// bounded stack, memory or time.
+    ///
+    /// Later releases may add cases, so a `switch` over them needs a
+    /// `default`.
     public enum NestingShape: Sendable, Hashable, CustomStringConvertible {
         /// Nested `[`, which open array literals or types: parse time
         /// doubles with each level.
@@ -11,6 +14,13 @@ extension SwiftFile {
         case conditionalCompilation
         /// Interpolations inside string literals.
         case interpolation
+        /// `? :` operators nested in their middle operands.
+        case conditionalOperators
+        /// Keywords that wrap what follows, such as `try`, `await`, `if`
+        /// and `switch`, and `let` and `var` in a pattern, nested.
+        case prefixKeywords
+        /// Function types nested in their results (`(A) -> (A) -> …`).
+        case functionTypes
 
         /// The shape, as a finding names it.
         public var description: String {
@@ -19,6 +29,9 @@ extension SwiftFile {
             case .angleBrackets: "unclosed `<`"
             case .conditionalCompilation: "nested `#if` blocks"
             case .interpolation: "nested string interpolations"
+            case .conditionalOperators: "nested `? :` operators"
+            case .prefixKeywords: "nested keywords such as `try`, `await`, `if` and `switch`"
+            case .functionTypes: "nested `->` function types"
             }
         }
 
@@ -30,6 +43,9 @@ extension SwiftFile {
             case .angleBrackets: NestingScan.angleBracketDepth
             case .conditionalCompilation: NestingScan.conditionalDepth
             case .interpolation: NestingScan.interpolationDepth
+            case .conditionalOperators: NestingScan.ternaryDepth
+            case .prefixKeywords: NestingScan.prefixKeywordDepth
+            case .functionTypes: NestingScan.functionTypeDepth
             }
         }
     }
