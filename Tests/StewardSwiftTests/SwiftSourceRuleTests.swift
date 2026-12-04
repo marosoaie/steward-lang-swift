@@ -163,6 +163,25 @@ struct SwiftSourceRuleTests {
         ])
     }
 
+    @Test("a refusal of the source read again past its version blocks is a failure whatever the skip kind")
+    func refusedOnSecondReading() async throws {
+        let refusal = Refusal.syntaxTreeTooDeep(depth: 600, limit: 512)
+        var reading = SwiftSourceReading(
+            rule: "Functions", scope: .changedDeclarations, skipKind: .message, gate: ParseGate()
+        ) { _, _ in [.failure("checked")] }
+        // The first reading parses; the one past the blocks is refused.
+        reading.read = { source, changed, scope in
+            SwiftSourceReading.read(source, changed, scope: scope) { text, path in
+                text == source ? SwiftFile.parseOnThisThread(source: text, path: path) : .failure(refusal)
+            }
+        }
+        let context = try Self.created(["Sources/Later.swift": "#if compiler(>=99)\nlet x = ) ]\n#endif\n"])
+        #expect(try await Self.rule(reading).evaluate(context) == [
+            .failure("Rule “Functions” couldn't read `Sources/Later.swift`. \(refusal)",
+                     at: Location(path: "Sources/Later.swift")),
+        ])
+    }
+
     /// A rule that reads each file as `reading` does.
     static func rule(_ reading: SwiftSourceReading) -> Rule {
         Rule.changedFiles(reading.rule, in: "**") { file, log in

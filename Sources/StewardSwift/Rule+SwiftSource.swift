@@ -115,7 +115,9 @@ struct SwiftSourceReading: Sendable {
     var check: @Sendable (SwiftFile, Log) throws -> [Finding]
     /// Reads a file within the time limit: `read(_:_:scope:)`, or in a test
     /// one that takes as long as the test needs.
-    var read: @Sendable (_ source: String, _ changed: ChangedFile, _ scope: SwiftSourceScope) -> Read = Self.read
+    var read: @Sendable (_ source: String, _ changed: ChangedFile, _ scope: SwiftSourceScope) -> Read = {
+        SwiftSourceReading.read($0, $1, scope: $2)
+    }
 
     init(
         rule: String,
@@ -186,10 +188,15 @@ struct SwiftSourceReading: Sendable {
         }
     }
 
-    /// The file `source` holds, read and indexed for `scope`, within the
-    /// time limit.
-    static func read(_ source: String, _ changed: ChangedFile, scope: SwiftSourceScope) -> Read {
-        switch SwiftFile.parseOnThisThread(source: source, path: changed.path) {
+    /// The file `source` holds, read with `parse` and indexed for `scope`,
+    /// within the time limit.
+    static func read(
+        _ source: String,
+        _ changed: ChangedFile,
+        scope: SwiftSourceScope,
+        parse: (_ source: String, _ path: String) -> Result<SwiftFile, SwiftFile.Refusal> = SwiftFile.parseOnThisThread
+    ) -> Read {
+        switch parse(source, changed.path) {
         case .failure(let refusal):
             return .refused(refusal)
         case .success(let file) where !file.syntax.hasError:
@@ -199,18 +206,20 @@ struct SwiftSourceReading: Sendable {
             // rest of the file from the check: that code is blanked, and
             // the file read again, with every line where it was.
             let lines = file.sourceLines
-            guard let clauses = VersionClauses.holdingEveryError(in: file.syntax, lines: lines),
-                  case .success(let rest) = SwiftFile.parseOnThisThread(
-                      source: VersionClauses.blanking(clauses, in: source),
-                      path: changed.path
-                  ),
-                  !rest.syntax.hasError
-            else { return .damaged }
-            return .read(
-                rest,
-                ScopedFindings(file: rest, changed: changed, scope: scope),
-                versionClauseLines: clauses.map { lines.line(of: $0.clause.poundKeyword) }
-            )
+            guard let clauses = VersionClauses.holdingEveryError(in: file.syntax, lines: lines) else { return .damaged }
+            switch parse(VersionClauses.blanking(clauses, in: source), changed.path) {
+            case .failure(let refusal):
+                // A refusal fails the rule, whichever reading it comes from.
+                return .refused(refusal)
+            case .success(let rest) where rest.syntax.hasError:
+                return .damaged
+            case .success(let rest):
+                return .read(
+                    rest,
+                    ScopedFindings(file: rest, changed: changed, scope: scope),
+                    versionClauseLines: clauses.map { lines.line(of: $0.clause.poundKeyword) }
+                )
+            }
         }
     }
 
