@@ -510,7 +510,7 @@ about the file's name, is kept in every scope.
 A rule says what it didn't check, so a pull request can't pass by
 hiding a file:
 
-- **A file it skips** is a finding, a warning by default
+- **A file it skips** is a finding, a failure by default
   (`reportingSkipsAs:` sets the kind), and a line in the run's log:
   a symbolic link, a submodule, a file over the rule's `limit:`, and a
   file with syntax errors, which the rule's check never sees:
@@ -518,8 +518,20 @@ hiding a file:
 
   and in the log, `Async loaders: skipped Sources/Feed/Draft.swift, with syntax errors`.
   A file that builds can have syntax errors: code for a later compiler
-  inside an inactive `#if compiler(>=…)` block. A Dangerfile that wants
-  such skips to fail the check sets `reportingSkipsAs: .failure`.
+  inside an inactive `#if compiler(>=…)` block, which the compiler
+  doesn't parse. When every error is in such a block, one that stands as
+  a statement or a member and whose condition, or an earlier one's in
+  the same `#if`, calls `compiler`, `swift` or `_compiler_version`, the
+  rule checks the rest of the file, with the block's code left out and
+  every line where it was, and reports the block as a skip at its line.
+  Any other error skips the file: one on a directive's own line, one in
+  an `#if` in a postfix chain, in a declaration's attributes or in a
+  `switch`, and, with swift-syntax 602, an unclosed `{` before an
+  `#else`. A skip fails the check, so a pull request can't pass by
+  keeping code from a rule. A Dangerfile whose files hold such blocks
+  in a shape the rule doesn't read past, or that runs a swift-syntax
+  older than the Swift it reads, can set `reportingSkipsAs: .warning`,
+  and then a skip no longer fails a pull request.
 - **A file it refuses** is a failure, whatever the skip kind: source
   nested deeper than the parser reads safely, a `/…/` literal whose
   line, from the literal on, holds `/*`, `"""` or a `#/` that ends it,

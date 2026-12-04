@@ -20,7 +20,9 @@ extension Rule {
     /// It reads each file as `Rule.changedFiles` does, at the head, with
     /// the same `excluding`, `limit` and `reportingSkipsAs`: a link, a
     /// submodule or a file over `limit` is skipped, a finding of
-    /// `skipKind`. Then, for each file, it writes the log line
+    /// `skipKind`, a failure unless the rule says otherwise, so that a pull
+    /// request can't pass by hiding a file from the rule. Then, for each
+    /// file, it writes the log line
     /// "<rule>: checking <path>", so that the log of a run that dies names
     /// the rule and the file it died in, and:
     ///
@@ -29,7 +31,9 @@ extension Rule {
     ///   syntax errors", and the log line
     ///   "<rule>: skipped <path>, with syntax errors". A file the compiler
     ///   builds can have them: one with code for a later compiler inside
-    ///   an inactive `#if compiler(>=…)`.
+    ///   an inactive `#if compiler(>=…)`. When every error is in such a
+    ///   block, standing as a statement or a member, the rest of the file
+    ///   is checked, and the block is a finding of `skipKind` at its line.
     /// - Source that `SwiftFile` refuses, such as one nested past what the
     ///   parser reads safely, or whose reading runs out of time, is a
     ///   failure whatever `skipKind` is: a file skipped for it would let a
@@ -55,7 +59,8 @@ extension Rule {
     ///   - excluded: Files among them not to check.
     ///   - scope: Which of `check`'s findings to keep.
     ///   - limit: The most bytes of a file to read; a larger one is skipped.
-    ///   - skipKind: The kind of the finding for a file the rule skips.
+    ///   - skipKind: The kind of the finding for a file, or a block of
+    ///     one, the rule skips.
     ///   - check: The findings in one file.
     public static func swiftSource(
         _ name: String,
@@ -63,7 +68,7 @@ extension Rule {
         excluding excluded: PathPattern? = nil,
         reporting scope: SwiftSourceScope = .changedDeclarations,
         limit: Int = FileContents.defaultLimit,
-        reportingSkipsAs skipKind: Finding.Kind = .warning,
+        reportingSkipsAs skipKind: Finding.Kind = .failure,
         _ check: @escaping @Sendable (SwiftFile) throws -> [Finding]
     ) -> Rule {
         swiftSource(
@@ -86,7 +91,7 @@ extension Rule {
         excluding excluded: PathPattern? = nil,
         reporting scope: SwiftSourceScope = .changedDeclarations,
         limit: Int = FileContents.defaultLimit,
-        reportingSkipsAs skipKind: Finding.Kind = .warning,
+        reportingSkipsAs skipKind: Finding.Kind = .failure,
         _ check: @escaping @Sendable (SwiftFile, Log) throws -> [Finding]
     ) -> Rule {
         let reading = SwiftSourceReading(rule: name, scope: scope, skipKind: skipKind, gate: .shared, check: check)
@@ -110,7 +115,9 @@ struct SwiftSourceReading: Sendable {
     var check: @Sendable (SwiftFile, Log) throws -> [Finding]
     /// Reads a file within the time limit: `read(_:_:scope:)`, or in a test
     /// one that takes as long as the test needs.
-    var read: @Sendable (_ source: String, _ changed: ChangedFile, _ scope: SwiftSourceScope) -> Read = Self.read
+    var read: @Sendable (_ source: String, _ changed: ChangedFile, _ scope: SwiftSourceScope) -> Read = {
+        SwiftSourceReading.read($0, $1, scope: $2)
+    }
 
     init(
         rule: String,
@@ -128,11 +135,13 @@ struct SwiftSourceReading: Sendable {
         self.check = check
     }
 
-    /// A file as the reading leaves it, within the time limit.
+    /// A file as the reading leaves it, within the time limit. A file read
+    /// comes with the lines of the `#if` clauses whose syntax errors it was
+    /// read past (`VersionClauses`).
     enum Read: Sendable {
         case refused(SwiftFile.Refusal)
         case damaged
-        case read(SwiftFile, ScopedFindings)
+        case read(SwiftFile, ScopedFindings, versionClauseLines: [Int])
     }
 
     /// A file as the check leaves it.
@@ -140,7 +149,7 @@ struct SwiftSourceReading: Sendable {
         case refused(SwiftFile.Refusal)
         case damaged
         case threw(any Error)
-        case checked([Finding])
+        case checked([Finding], versionClauseLines: [Int])
     }
 
     func findings(for changed: ChangedFile, log: Log) async throws -> [Finding] {
@@ -168,21 +177,49 @@ struct SwiftSourceReading: Sendable {
             return [.skipped(changed.path, "with syntax errors", by: rule, as: skipKind)]
         case .threw(let error):
             throw error
-        case .checked(let findings):
-            return findings
+        case .checked(let findings, let lines):
+            if !lines.isEmpty {
+                log.write("""
+                    \(rule): read \(changed.path) past syntax errors in `#if` blocks for another compiler, \
+                    at line\(lines.count == 1 ? "" : "s") \(lines.map(String.init).joined(separator: ", "))
+                    """)
+            }
+            return lines.map { versionClause(changed.path, line: $0) } + findings
         }
     }
 
-    /// The file `source` holds, read and indexed for `scope`, within the
-    /// time limit.
-    static func read(_ source: String, _ changed: ChangedFile, scope: SwiftSourceScope) -> Read {
-        switch SwiftFile.parseOnThisThread(source: source, path: changed.path) {
+    /// The file `source` holds, read with `parse` and indexed for `scope`,
+    /// within the time limit.
+    static func read(
+        _ source: String,
+        _ changed: ChangedFile,
+        scope: SwiftSourceScope,
+        parse: (_ source: String, _ path: String) -> Result<SwiftFile, SwiftFile.Refusal> = SwiftFile.parseOnThisThread
+    ) -> Read {
+        switch parse(source, changed.path) {
         case .failure(let refusal):
-            .refused(refusal)
-        case .success(let file) where file.syntax.hasError:
-            .damaged
+            return .refused(refusal)
+        case .success(let file) where !file.syntax.hasError:
+            return .read(file, ScopedFindings(file: file, changed: changed, scope: scope), versionClauseLines: [])
         case .success(let file):
-            .read(file, ScopedFindings(file: file, changed: changed, scope: scope))
+            // Errors only in code a later compiler reads don't keep the
+            // rest of the file from the check: that code is blanked, and
+            // the file read again, with every line where it was.
+            let lines = file.sourceLines
+            guard let clauses = VersionClauses.holdingEveryError(in: file.syntax, lines: lines) else { return .damaged }
+            switch parse(VersionClauses.blanking(clauses, in: source), changed.path) {
+            case .failure(let refusal):
+                // A refusal fails the rule, whichever reading it comes from.
+                return .refused(refusal)
+            case .success(let rest) where rest.syntax.hasError:
+                return .damaged
+            case .success(let rest):
+                return .read(
+                    rest,
+                    ScopedFindings(file: rest, changed: changed, scope: scope),
+                    versionClauseLines: clauses.map { lines.line(of: $0.clause.poundKeyword) }
+                )
+            }
         }
     }
 
@@ -198,13 +235,30 @@ struct SwiftSourceReading: Sendable {
             return .refused(refusal)
         case .damaged:
             return .damaged
-        case .read(let file, let scoped):
+        case .read(let file, let scoped, let lines):
             do {
-                return .checked(scoped.kept(try check(file, log)))
+                return .checked(scoped.kept(try check(file, log)), versionClauseLines: lines)
             } catch {
                 return .threw(error)
             }
         }
+    }
+
+    /// The skip of an `#if` block with syntax errors whose condition names a
+    /// compiler version, at its line, of the rule's skip kind: the rest of
+    /// the file is checked, and code in the block isn't. The parser and a
+    /// compiler can read such a block differently, so a compiler may build
+    /// code the rule leaves out.
+    private func versionClause(_ path: String, line: Int) -> Finding {
+        Finding(
+            kind: skipKind,
+            text: """
+                Rule “\(Markdown.escaped(rule))” skipped the `#if` block at line \(line) of \
+                \(Markdown.codeSpan(path)), with syntax errors: code in it isn't checked. Its condition names a \
+                compiler version, so it may hold code for another compiler.
+                """,
+            location: Location(path: path, line: line)
+        )
     }
 
     /// The failure for a file `SwiftFile` refused, at the file.

@@ -52,8 +52,11 @@ struct SwiftSourceRuleTests {
             == [.skipped("Sources/Never.swift", "with syntax errors", by: "Functions", as: kind)])
     }
 
-    @Test("a file that builds can still be skipped: code for a later compiler in an inactive #if compiler block")
-    func inactiveCompilerBlock() async throws {
+    @Test(
+        "code for a later compiler in an #if compiler block is a skip of the rule's kind, and the rest is checked",
+        arguments: [Finding.Kind.warning, .message, .failure]
+    )
+    func inactiveCompilerBlock(kind: Finding.Kind) async throws {
         let source = """
             #if compiler(>=99)
             let x = future syntax here ) ]
@@ -61,9 +64,82 @@ struct SwiftSourceRuleTests {
             func a() {}
 
             """
+        let context = try Self.created(["Sources/Later.swift": source])
+        let rule = Rule.swiftSource("Functions", reportingSkipsAs: kind, Self.everyFunction)
+        #expect(try await rule.evaluate(context) == [
+            Finding(
+                kind: kind,
+                text: """
+                    Rule “Functions” skipped the `#if` block at line 1 of `Sources/Later.swift`, with syntax errors: \
+                    code in it isn't checked. Its condition names a compiler version, so it may hold code for \
+                    another compiler.
+                    """,
+                location: Location(path: "Sources/Later.swift", line: 1)
+            ),
+            .message("a", at: Location(path: "Sources/Later.swift", line: 4)),
+        ])
+    }
+
+    @Test("the check never sees a block's code it reads past, so a damaged declaration there makes no finding")
+    func damagedDeclarationInBlock() async throws {
+        let source = """
+            struct S {
+            #if compiler(>=99)
+                private func (
+            #endif
+                func real() {}
+            }
+
+            """
+        let context = try Self.created(["Sources/Later.swift": source])
+        let findings = try await Rule.swiftSource("Functions", Self.everyFunction).evaluate(context)
+        #expect(findings.map(\.location) == [
+            Location(path: "Sources/Later.swift", line: 2),
+            Location(path: "Sources/Later.swift", line: 5),
+        ])
+        #expect(findings.map(\.kind) == [.failure, .message])
+    }
+
+    @Test("a comment from a block's directive line into the next is kept, so the rest of the file is still read")
+    func commentAfterDirective() async throws {
+        let source = """
+            #if compiler(>=99) /* for a
+               later compiler */
+            private func (
+            #endif
+            func real() {}
+
+            """
+        let context = try Self.created(["Sources/Later.swift": source])
+        let findings = try await Rule.swiftSource("Functions", Self.everyFunction).evaluate(context)
+        #expect(findings.map(\.kind) == [.failure, .message])
+        #expect(findings.last?.location == Location(path: "Sources/Later.swift", line: 5))
+    }
+
+    @Test("syntax errors in an #if block for another platform still skip the file")
+    func inactivePlatformBlock() async throws {
+        let source = """
+            #if os(Windows)
+            let x = future syntax here ) ]
+            #endif
+            func a() {}
+
+            """
         let context = try Self.created(["Sources/Never.swift": source])
         #expect(try await Rule.swiftSource("Functions", Self.everyFunction).evaluate(context)
-            == [.skipped("Sources/Never.swift", "with syntax errors", by: "Functions")])
+            == [.skipped("Sources/Never.swift", "with syntax errors", by: "Functions", as: .failure)])
+    }
+
+    @Test("by default a skip is a failure: a file with syntax errors, a block read past, a file over the limit")
+    func skipsFailByDefault() async throws {
+        let context = try Self.created([
+            "Sources/Broken.swift": Self.broken,
+            "Sources/Later.swift": "#if compiler(>=99)\nlet x = ) ]\n#endif\n",
+            "Sources/Long.swift": Self.good + String(repeating: "\n", count: 64),
+        ])
+        let findings = try await Rule.swiftSource("Functions", limit: 64, Self.everyFunction).evaluate(context)
+        #expect(findings.map(\.location?.path) == ["Sources/Broken.swift", "Sources/Later.swift", "Sources/Long.swift"])
+        #expect(findings.map(\.kind) == [.failure, .failure, .failure])
     }
 
     @Test("a file over the limit is skipped by Rule.changedFiles, with the kind passed through")
@@ -97,6 +173,25 @@ struct SwiftSourceRuleTests {
             .failure("Rule “Functions” couldn't read `Sources/Never.swift`. \(refusal)",
                      at: Location(path: "Sources/Never.swift")),
             .message("a", at: Location(path: "Sources/Z.swift", line: 1)),
+        ])
+    }
+
+    @Test("a refusal of the source read again past its version blocks is a failure whatever the skip kind")
+    func refusedOnSecondReading() async throws {
+        let refusal = Refusal.syntaxTreeTooDeep(depth: 600, limit: 512)
+        var reading = SwiftSourceReading(
+            rule: "Functions", scope: .changedDeclarations, skipKind: .message, gate: ParseGate()
+        ) { _, _ in [.failure("checked")] }
+        // The first reading parses; the one past the blocks is refused.
+        reading.read = { source, changed, scope in
+            SwiftSourceReading.read(source, changed, scope: scope) { text, path in
+                text == source ? SwiftFile.parseOnThisThread(source: text, path: path) : .failure(refusal)
+            }
+        }
+        let context = try Self.created(["Sources/Later.swift": "#if compiler(>=99)\nlet x = ) ]\n#endif\n"])
+        #expect(try await Self.rule(reading).evaluate(context) == [
+            .failure("Rule “Functions” couldn't read `Sources/Later.swift`. \(refusal)",
+                     at: Location(path: "Sources/Later.swift")),
         ])
     }
 
@@ -171,6 +266,8 @@ struct SwiftSourceRuleTests {
             "Sources/A.swift": Self.good,
             "Sources/Broken.swift": Self.broken,
             "Sources/Deep.swift": Self.deep,
+            "Sources/Later.swift": "#if compiler(>=99)\nlet x = ) ]\n#endif\n",
+            "Sources/Later2.swift": String(repeating: "#if compiler(>=99)\nlet x = ) ]\n#endif\n", count: 2),
         ])
         let outcome = await SwiftRules.run(on: context)
         #expect(outcome.log.contains("""
@@ -178,10 +275,14 @@ struct SwiftSourceRuleTests {
             Functions: checking Sources/Broken.swift
             Functions: skipped Sources/Broken.swift, with syntax errors
             Functions: checking Sources/Deep.swift
+            Functions: checking Sources/Later.swift
+            Functions: read Sources/Later.swift past syntax errors in `#if` blocks for another compiler, at line 1
+            Functions: checking Sources/Later2.swift
+            Functions: read Sources/Later2.swift past syntax errors in `#if` blocks for another compiler, at lines 1, 4
 
             """), "\(outcome.log)")
         #expect(outcome.exitStatus == 1)
-        #expect(outcome.report?.findings.map(\.kind) == [.message, .warning, .failure])
+        #expect(outcome.report?.findings.map(\.kind) == [.message, .failure, .failure, .failure, .failure, .failure])
     }
 
     /// Waits up to ten seconds for `gate`'s runaway to end.
