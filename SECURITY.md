@@ -73,9 +73,11 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   notice. Other errors skip the file, among them one on a
   directive's line, one in an `#if` in a postfix chain, in a
   declaration's attributes or in a `switch`, and, with swift-syntax 602,
-  an unclosed `{` before an `#else`. Every skip fails the check unless
-  the Dangerfile sets `reportingSkipsAs` to `.warning` or `.message`, and
-  then a pull request can pass with one.
+  an unclosed `{` before an `#else`. A symbolic link, a submodule and a
+  file over the rule's `limit:` are skips too. Every skip fails the
+  check unless the Dangerfile sets `reportingSkipsAs` to `.warning` or
+  `.message`, one setting for all of them, and then a pull request can
+  pass with one.
 - **It names each file before reading it.** Each rule logs
   "<rule>: checking <path>" before it reads a file, and rules run one
   after another, so the log of a run that dies names the rule and the file
