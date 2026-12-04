@@ -187,8 +187,10 @@ hostile input by itself (measured with 604: SECURITY.md lists the shapes),
 so `SwiftFile` defends it:
 
 - `NestingScan` reads the bytes first and refuses a source that nests
-  `[`, `<`, `#if` or interpolations past what the parser reads within
-  bounded stack, memory and time. It's a heuristic, not a lexer.
+  `[`, `<`, `#if`, interpolations, `? :` operators, keywords that wrap
+  what follows (`try`, `await`, `if`, `switch` and the like), `let` and
+  `var` in a pattern, or `->` function types past what the parser reads
+  within bounded stack, memory and time. It's a heuristic, not a lexer.
 - The parse runs on a thread with a 64 MiB stack (`LargeStack`): on
   macOS, `async` code runs on 512 KiB threads. It's no larger, since Linux
   can refuse a far larger reservation.
