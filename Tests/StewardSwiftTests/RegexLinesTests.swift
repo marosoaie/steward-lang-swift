@@ -39,6 +39,11 @@ struct RegexLinesTests {
         "let r = /a/ /* closed */",
         // On one line, after other comments.
         "/* before\n*/ let r = /a/\nclass Kept {}\n",
+        // A literal or comment that starts on the next line.
+        "let rs = [\n    /a/,\n    /b/,\n]\n",
+        "let xs = [/a/,\n\"\"\"\nclass Kept {}\n\"\"\"]\n",
+        "let xs = [/a/,\n#/\nclass Kept {}\n/#]\n",
+        "let r = /a/\n/* a\ncomment */\nclass Kept {}\n",
         // What the parser doesn't take for a regex.
         "#if compiler(>=99)\nlet r = /a//*\n#endif\nclass Later {}\n#if compiler(>=99)\n*/\n#endif\n",
         "#if compiler(>=99)\nlet r = /a#endif// \"\"\"\nclass Later {}\n#if compiler(>=99)\n// \"\"\"\n#endif\n",
@@ -56,10 +61,15 @@ struct RegexLinesTests {
         _ = try SwiftFile(source: source, path: "A.swift")
     }
 
-    @Test("a file of many regex literals is checked in linear time: 16,000 take under seven times 4,000's")
-    func manyRegexes() {
+    @Test(
+        "a file of many regex literals is checked in linear time: 16,000 take under seven times 4,000's",
+        arguments: ["\n", ";", "; "]
+    )
+    func manyRegexes(separator: String) {
         let checking = { (count: Int) -> () -> Int? in
-            let source = (0..<count).map { "let r\($0) = /a/ // \($0)\n" }.joined()
+            // On lines of their own, or all on one line, with no line feed
+            // at the end.
+            let source = (0..<count).map { "let r\($0) = /a/" }.joined(separator: separator)
             let tree = Parser.parse(source: source)
             let nodes = Array(tree.preorder())
             let lines = SourceLines(source: source)
