@@ -510,7 +510,7 @@ about the file's name, is kept in every scope.
 A rule says what it didn't check, so a pull request can't pass by
 hiding a file:
 
-- **A file it skips** is a finding, a warning by default
+- **A file it skips** is a finding, a failure by default
   (`reportingSkipsAs:` sets the kind), and a line in the run's log:
   a symbolic link, a submodule, a file over the rule's `limit:`, and a
   file with syntax errors, which the rule's check never sees:
@@ -527,9 +527,11 @@ hiding a file:
   Any other error skips the file: one on a directive's own line, one in
   an `#if` in a postfix chain, in a declaration's attributes or in a
   `switch`, and, with swift-syntax 602, an unclosed `{` before an
-  `#else`. So a file that
-  builds can still keep code from every rule with a skip; a Dangerfile
-  that wants skips to fail the check sets `reportingSkipsAs: .failure`.
+  `#else`. A skip fails the check, so a pull request can't pass by
+  keeping code from a rule. A Dangerfile whose files hold such blocks
+  in a shape the rule doesn't read past, or that runs a swift-syntax
+  older than the Swift it reads, can set `reportingSkipsAs: .warning`,
+  and then a skip no longer fails a pull request.
 - **A file it refuses** is a failure, whatever the skip kind: source
   nested deeper than the parser reads safely, or a read that runs out of
   time. A pull request's author writes the source, so the parse is

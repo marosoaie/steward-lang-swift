@@ -59,7 +59,7 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   runs past its deadline, is a failure of the rule, whatever kind the
   rule reports its skips as.
 - **A file with syntax errors is a skip,** a finding of the rule's skip
-  kind (a warning unless the Dangerfile says otherwise) and a log line,
+  kind (a failure unless the Dangerfile says otherwise) and a log line,
   and the rule's check never sees it. So a pull request can keep a file
   from every Swift rule with a syntax error, and the build fails on most
   of those. Not on all: the compiler doesn't parse an inactive
@@ -73,9 +73,9 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   notice. Other errors skip the file, among them one on a
   directive's line, one in an `#if` in a postfix chain, in a
   declaration's attributes or in a `switch`, and, with swift-syntax 602,
-  an unclosed `{` before an `#else`. Every skip shows in the summary; only
-  `reportingSkipsAs: .failure` keeps a pull request from passing with
-  one.
+  an unclosed `{` before an `#else`. Every skip fails the check unless
+  the Dangerfile sets `reportingSkipsAs` to `.warning` or `.message`, and
+  then a pull request can pass with one.
 - **It names each file before reading it.** Each rule logs
   "<rule>: checking <path>" before it reads a file, and rules run one
   after another, so the log of a run that dies names the rule and the file

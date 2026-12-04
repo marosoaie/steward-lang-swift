@@ -97,7 +97,7 @@ struct SwiftSourceRuleTests {
             Location(path: "Sources/Later.swift", line: 2),
             Location(path: "Sources/Later.swift", line: 5),
         ])
-        #expect(findings.map(\.kind) == [.warning, .message])
+        #expect(findings.map(\.kind) == [.failure, .message])
     }
 
     @Test("a comment from a block's directive line into the next is kept, so the rest of the file is still read")
@@ -112,7 +112,7 @@ struct SwiftSourceRuleTests {
             """
         let context = try Self.created(["Sources/Later.swift": source])
         let findings = try await Rule.swiftSource("Functions", Self.everyFunction).evaluate(context)
-        #expect(findings.map(\.kind) == [.warning, .message])
+        #expect(findings.map(\.kind) == [.failure, .message])
         #expect(findings.last?.location == Location(path: "Sources/Later.swift", line: 5))
     }
 
@@ -127,7 +127,19 @@ struct SwiftSourceRuleTests {
             """
         let context = try Self.created(["Sources/Never.swift": source])
         #expect(try await Rule.swiftSource("Functions", Self.everyFunction).evaluate(context)
-            == [.skipped("Sources/Never.swift", "with syntax errors", by: "Functions")])
+            == [.skipped("Sources/Never.swift", "with syntax errors", by: "Functions", as: .failure)])
+    }
+
+    @Test("by default a skip is a failure: a file with syntax errors, a block read past, a file over the limit")
+    func skipsFailByDefault() async throws {
+        let context = try Self.created([
+            "Sources/Broken.swift": Self.broken,
+            "Sources/Later.swift": "#if compiler(>=99)\nlet x = ) ]\n#endif\n",
+            "Sources/Long.swift": Self.good + String(repeating: "\n", count: 64),
+        ])
+        let findings = try await Rule.swiftSource("Functions", limit: 64, Self.everyFunction).evaluate(context)
+        #expect(findings.map(\.location?.path) == ["Sources/Broken.swift", "Sources/Later.swift", "Sources/Long.swift"])
+        #expect(findings.map(\.kind) == [.failure, .failure, .failure])
     }
 
     @Test("a file over the limit is skipped by Rule.changedFiles, with the kind passed through")
@@ -235,7 +247,7 @@ struct SwiftSourceRuleTests {
 
             """), "\(outcome.log)")
         #expect(outcome.exitStatus == 1)
-        #expect(outcome.report?.findings.map(\.kind) == [.message, .warning, .failure, .warning])
+        #expect(outcome.report?.findings.map(\.kind) == [.message, .failure, .failure, .failure])
     }
 
     /// Waits up to ten seconds for `gate`'s runaway to end.

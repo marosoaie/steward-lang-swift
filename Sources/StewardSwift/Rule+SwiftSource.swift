@@ -20,7 +20,9 @@ extension Rule {
     /// It reads each file as `Rule.changedFiles` does, at the head, with
     /// the same `excluding`, `limit` and `reportingSkipsAs`: a link, a
     /// submodule or a file over `limit` is skipped, a finding of
-    /// `skipKind`. Then, for each file, it writes the log line
+    /// `skipKind`, a failure unless the rule says otherwise, so that a pull
+    /// request can't pass by hiding a file from the rule. Then, for each
+    /// file, it writes the log line
     /// "<rule>: checking <path>", so that the log of a run that dies names
     /// the rule and the file it died in, and:
     ///
@@ -29,7 +31,9 @@ extension Rule {
     ///   syntax errors", and the log line
     ///   "<rule>: skipped <path>, with syntax errors". A file the compiler
     ///   builds can have them: one with code for a later compiler inside
-    ///   an inactive `#if compiler(>=…)`.
+    ///   an inactive `#if compiler(>=…)`. When every error is in such a
+    ///   block, standing as a statement or a member, the rest of the file
+    ///   is checked, and the block is a finding of `skipKind` at its line.
     /// - Source that `SwiftFile` refuses, such as one nested past what the
     ///   parser reads safely, or whose reading runs out of time, is a
     ///   failure whatever `skipKind` is: a file skipped for it would let a
@@ -55,7 +59,8 @@ extension Rule {
     ///   - excluded: Files among them not to check.
     ///   - scope: Which of `check`'s findings to keep.
     ///   - limit: The most bytes of a file to read; a larger one is skipped.
-    ///   - skipKind: The kind of the finding for a file the rule skips.
+    ///   - skipKind: The kind of the finding for a file, or a block of
+    ///     one, the rule skips.
     ///   - check: The findings in one file.
     public static func swiftSource(
         _ name: String,
@@ -63,7 +68,7 @@ extension Rule {
         excluding excluded: PathPattern? = nil,
         reporting scope: SwiftSourceScope = .changedDeclarations,
         limit: Int = FileContents.defaultLimit,
-        reportingSkipsAs skipKind: Finding.Kind = .warning,
+        reportingSkipsAs skipKind: Finding.Kind = .failure,
         _ check: @escaping @Sendable (SwiftFile) throws -> [Finding]
     ) -> Rule {
         swiftSource(
@@ -86,7 +91,7 @@ extension Rule {
         excluding excluded: PathPattern? = nil,
         reporting scope: SwiftSourceScope = .changedDeclarations,
         limit: Int = FileContents.defaultLimit,
-        reportingSkipsAs skipKind: Finding.Kind = .warning,
+        reportingSkipsAs skipKind: Finding.Kind = .failure,
         _ check: @escaping @Sendable (SwiftFile, Log) throws -> [Finding]
     ) -> Rule {
         let reading = SwiftSourceReading(rule: name, scope: scope, skipKind: skipKind, gate: .shared, check: check)
