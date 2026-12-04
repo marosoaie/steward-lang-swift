@@ -23,16 +23,26 @@ struct RegexLinesTests {
         // A carriage return ends a line too.
         ("let r = /a/ /* open\rclass Later {}\r*/\r", 1),
         ("let a = /x/\nlet r = /a/ /* open\nclass Later {}\n*/\n", 2),
+        // An opener inside the literal, or in a string another reading of
+        // the line closes before it.
+        ("prefix operator /\nprefix func / (s: String) -> String { s }\nlet r = /\"/ + \" /*\"\n"
+            + "let s = \"\"\"\n*/\nclass Later {}\n/*\n\"\"\"\n// */\n", 3),
+        ("#if compiler(>=99)\nlet r = /a\\/* b/\n#endif\nlet s = \"\"\"\n*/\n#endif\n"
+            + "class Later {}\n/*\n\"\"\"\n// */\n", 2),
+        ("#if compiler(>=99)\nlet r = /x #/\n#endif\nlet s = \"\"\"\n/#\n#endif\n"
+            + "class Later {}\n/*\n\"\"\"\n// */\n", 2),
+        ("let r = /a/; let t = #/   \nclass Later {}\n/#\n", 1),
+        // Conservatively, an opener closed on the line, or in a string.
+        ("let r = /a/ /* closed */\nclass Kept {}\n", 1),
+        ("let r = /a/ /* closed */ ; let s = \"x\"\nclass Kept {}\n", 1),
+        ("let s = \"\"\"\n\\(/a/) /* \nclass Kept {}\n\"\"\"\n", 2),
     ]
 
     /// Sources read.
     static let read: [String] = [
         "let r = /[a-z]+/\nclass Kept {}\n",
         "let r = /a/ // a comment\nclass Kept {}\n",
-        "let r = /a/ /* closed */\nclass Kept {}\n",
-        "let r = /a/ /* closed */ ; let s = \"x\"\nclass Kept {}\n",
-        // In a string that starts before it.
-        "let s = \"\"\"\n\\(/a/) /* \nclass Kept {}\n\"\"\"\n",
+        "let r = /a/ ; let s = \"/\" // a comment\nclass Kept {}\n",
         // An extended literal reads alike.
         "let r = #/a/# /* open\nclass X {}\n*/\n",
         // The source ends on its line.
@@ -63,13 +73,14 @@ struct RegexLinesTests {
 
     @Test(
         "a file of many regex literals is checked in linear time: 16,000 take under seven times 4,000's",
-        arguments: ["\n", ";", "; "]
+        arguments: [("\n", false), (";", false), ("; ", false), (";", true)]
     )
-    func manyRegexes(separator: String) {
+    func manyRegexes(separator: String, trailed: Bool) {
         let checking = { (count: Int) -> () -> Int? in
             // On lines of their own, or all on one line, with no line feed
-            // at the end.
-            let source = (0..<count).map { "let r\($0) = /a/" }.joined(separator: separator)
+            // at the end, or with one and then as many lines of comments.
+            let trailer = trailed ? "\n" + String(repeating: "// c\n", count: count) + "let z = 1\n" : ""
+            let source = (0..<count).map { "let r\($0) = /a/" }.joined(separator: separator) + trailer
             let tree = Parser.parse(source: source)
             let nodes = Array(tree.preorder())
             let lines = SourceLines(source: source)
@@ -89,8 +100,9 @@ struct RegexLinesTests {
     @Test("the refusal says where, and what to move")
     func description() {
         #expect("\(SwiftFile.Refusal.regexFollowedAcrossLines(line: 7))" == """
-            Line 7 has a `/…/` literal followed by a comment or literal that runs onto later lines, so the \
-            lines after it can't be read reliably. Put the comment or literal on a line of its own.
+            Line 7 has a `/…/` literal and, after its start, `/*`, `\"\"\"` or a `#/` that ends the line, which \
+            can open a comment or literal that runs onto later lines, so the lines after it can't be read \
+            reliably. Put the comment or literal on a line of its own.
             """)
     }
 }

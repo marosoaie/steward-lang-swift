@@ -46,11 +46,13 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   256 in every build configuration. The package's own walks over the
   tree keep their own stack, so a tree as deep as the source is long
   can't overflow one.
-- **It refuses a regex literal's line that runs on.** The parser reads
-  `/…/` as a regex literal wherever one can start, and a compiler may
-  not. A source in which a comment, or a string or regex literal,
-  starts after a `/…/` on its line and runs onto later lines is
-  refused, since the reading of those lines rests on the literal.
+- **It refuses a regex literal's line that can run on.** The parser
+  reads `/…/` as a regex literal wherever one can start, and a compiler
+  may not, so from such a literal to the end of its line the two can
+  read the bytes differently. A source in which that stretch holds
+  `/*`, `"""` or a `#/` that ends the line, any of which can open a
+  comment or literal that runs onto later lines, is refused, whichever
+  reading they belong to.
 - **It reads source that isn't valid Swift.** Truncated, mutated or
   damaged source is parsed with the parser's repairs, and
   `syntax.hasError` says so. That isn't a refusal.
@@ -114,9 +116,9 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   build, as a Dangerfile usually is, is slower.
 - **It can refuse honest source**, rarely: 513 comparisons with no `{`,
   `}`, `;` or assignment between them, a run of regex literals holding
-  an unescaped `[`, or a comment or literal that starts on a `/…/`'s
-  line and runs on. A refusal fails the rule, so please report one as an
-  ordinary bug.
+  an unescaped `[`, or a `/…/` literal followed on its line by `/*`,
+  `"""` or a `#/` that ends it, even a comment closed on that line. A
+  refusal fails the rule, so please report one as an ordinary bug.
 - **A `/…/` literal's own line, in Swift 5 mode.** The regex-line
   refusal covers the lines after such a literal, not its own. A target
   built in the Swift 5 language mode without bare-slash regex literals

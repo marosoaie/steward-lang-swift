@@ -53,8 +53,9 @@ extension SwiftFile {
         /// starts until it ends.
         case earlierParseStillRunning
         /// A bare-slash regex literal (`/…/`) at `line` is followed on its
-        /// line by a comment, or a string or regex literal, that runs onto
-        /// later lines.
+        /// line, from its start, by `/*`, `"""` or a `#/` that ends the
+        /// line, which can open a comment or literal that runs onto later
+        /// lines.
         case regexFollowedAcrossLines(line: Int)
 
         /// What happened, and what an author can change.
@@ -91,9 +92,9 @@ extension SwiftFile {
                 """
             case .regexFollowedAcrossLines(let line):
                 """
-                Line \(line) has a `/…/` literal followed by a comment or literal that runs onto later \
-                lines, so the lines after it can't be read reliably. Put the comment or literal on a \
-                line of its own.
+                Line \(line) has a `/…/` literal and, after its start, `/*`, `\"\"\"` or a `#/` that ends the \
+                line, which can open a comment or literal that runs onto later lines, so the lines after it \
+                can't be read reliably. Put the comment or literal on a line of its own.
                 """
             }
         }

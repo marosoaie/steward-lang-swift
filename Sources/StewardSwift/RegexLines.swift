@@ -4,60 +4,56 @@ import SwiftSyntax
 /// one on its line.
 ///
 /// The parser reads `/…/` as a regex literal wherever one can start, and a
-/// compiler doesn't always, so the rest of such a line can read
-/// differently too. Where a comment, or a string or regex literal, starts
-/// after one on its line and runs onto later lines, the reading of those
-/// lines rests on the literal, and a source with one is refused.
+/// compiler doesn't always, so from such a literal to the end of its line
+/// the two can read the bytes differently, each finding a comment or a
+/// literal where the other doesn't. One that runs onto later lines would
+/// change how those lines read. Three openers run on: a block comment
+/// (`/*`), a multi-line string (`"""`, raw or not) and a multi-line
+/// extended regex (a `#/` that ends its line). So a source is refused
+/// where one of them is on a `/…/` literal's line, from the literal on,
+/// in whichever reading.
 enum RegexLines {
+    /// A literal, and the end of its line: nil for a source that ends on
+    /// its line, which has no line after it.
+    private struct Span {
+        var regex: RegexLiteralExprSyntax
+        var start: Int
+        var end: Int?
+    }
+
     /// The line of the first bare-slash regex literal among `nodes`, a
-    /// tree's nodes in preorder, whose line ends inside a comment or a
-    /// literal that starts after it; nil when there's none.
+    /// tree's nodes in preorder, whose line, from the literal on, holds
+    /// `/*`, `"""` or a `#/` that ends it; nil when there's none. A line
+    /// ends at a line feed or a carriage return, as the parser and
+    /// compilers end one.
     static func firstFollowedAcrossLines(in nodes: [Syntax], source: String, lines: SourceLines) -> Int? {
         let regexes = nodes.compactMap { $0.as(RegexLiteralExprSyntax.self) }.filter { $0.openingPounds == nil }
         guard !regexes.isEmpty else { return nil }
-        // Where each line ends, found once, so literals that share a line
-        // don't each scan to its end.
-        let lineEnds = source.utf8.enumerated().compactMap { offset, byte in
-            byte == UInt8(ascii: "\n") || byte == UInt8(ascii: "\r") ? offset : nil
+        let bytes = Array(source.utf8)
+        let lineEnds = bytes.indices.filter { bytes[$0] == UInt8(ascii: "\n") || bytes[$0] == UInt8(ascii: "\r") }
+        let spans = regexes.map { regex in
+            let start = regex.positionAfterSkippingLeadingTrivia.utf8Offset
+            let next = firstIndex(in: lineEnds) { $0 >= start }
+            return Span(regex: regex, start: start, end: next < lineEnds.count ? lineEnds[next] : nil)
         }
-        // In source order, each with its trivia, they cover the source, so
-        // a search finds the token at a byte in O(log n): `token(at:)`
-        // searches from the root, linear in a long list of statements.
-        let tokens = nodes.compactMap { $0.as(TokenSyntax.self) }
-        return regexes.first { isFollowedAcrossLines($0, tokens: tokens, lineEnds: lineEnds) }
-            .map { lines.line(of: $0) }
+        // In source order, a line's literals come together, and the first
+        // one's span holds the others': only it is scanned, so each line is
+        // scanned once.
+        let firsts = spans.indices.filter { $0 == 0 || spans[$0 - 1].end != spans[$0].end }.map { spans[$0] }
+        return firsts.first { span in
+            span.end.map { opensAcrossLines(bytes[span.start..<$0]) } ?? false
+        }
+        .map { lines.line(of: $0.regex) }
     }
 
-    /// Whether the line `regex` ends on ends inside a comment, or a string
-    /// or regex literal, that starts after it on that line. A line ends at
-    /// a line feed or a carriage return, as the parser and compilers end
-    /// one; `lineEnds` are their offsets, in order.
-    private static func isFollowedAcrossLines(
-        _ regex: RegexLiteralExprSyntax,
-        tokens: [TokenSyntax],
-        lineEnds: [Int]
-    ) -> Bool {
-        let end = regex.endPositionBeforeTrailingTrivia.utf8Offset
-        // A source that ends on the regex's line has no later line.
-        let next = firstIndex(in: lineEnds) { $0 >= end }
-        guard next < lineEnds.count else { return false }
-        let lineEnd = lineEnds[next]
-        let following = firstIndex(in: tokens) { $0.position.utf8Offset > lineEnd }
-        guard following > 0, lineEnd < tokens[following - 1].endPosition.utf8Offset else { return false }
-        let token = tokens[following - 1]
-        // The line feed is the next line's first token's trivia, so a
-        // literal that starts there isn't on the regex's line.
-        let literal = ([Syntax(token)] + Array(token.ancestors)).first { node in
-            let start = node.positionAfterSkippingLeadingTrivia.utf8Offset
-            return (node.is(StringLiteralExprSyntax.self) || node.is(RegexLiteralExprSyntax.self))
-                && start >= end && start < lineEnd
+    /// Whether `line`, a line from a literal on, holds `/*` or `"""`, or
+    /// ends in `#/` before any spaces and tabs.
+    private static func opensAcrossLines(_ line: ArraySlice<UInt8>) -> Bool {
+        let isOpener = line.indices.contains { index in
+            line[index...].starts(with: "/*".utf8) || line[index...].starts(with: "\"\"\"".utf8)
         }
-        // A literal that closes on the line can be followed by a comment
-        // in its last token's trivia.
-        if let literal, literal.endPositionBeforeTrailingTrivia.utf8Offset > lineEnd {
-            return true
-        }
-        return isInComment(lineEnd, startingFrom: end, around: token)
+        let trimmed = line.reversed().drop { $0 == UInt8(ascii: " ") || $0 == UInt8(ascii: "\t") }
+        return isOpener || trimmed.starts(with: "/#".utf8)
     }
 
     /// The index of the first element of `sorted` that `isAtOrPast`
@@ -75,28 +71,5 @@ enum RegexLines {
             }
         }
         return low
-    }
-
-    /// Whether the byte at `offset`, in `token`'s trivia, is in a block
-    /// comment that starts at or after `start`.
-    private static func isInComment(_ offset: Int, startingFrom start: Int, around token: TokenSyntax) -> Bool {
-        let textStart = token.positionAfterSkippingLeadingTrivia.utf8Offset
-        let textEnd = token.endPositionBeforeTrailingTrivia.utf8Offset
-        guard offset < textStart || offset >= textEnd else { return false }
-        let (trivia, triviaStart) = offset < textStart
-            ? (token.leadingTrivia, token.position.utf8Offset)
-            : (token.trailingTrivia, textEnd)
-        // The offset at which each piece starts, paired with the piece.
-        let starts = trivia.pieces.reduce(into: (starts: [Int](), next: triviaStart)) { walk, piece in
-            walk.starts.append(walk.next)
-            walk.next += piece.sourceLength.utf8Length
-        }.starts
-        return zip(trivia.pieces, starts).contains { piece, pieceStart in
-            guard offset >= pieceStart, offset < pieceStart + piece.sourceLength.utf8Length else { return false }
-            switch piece {
-            case .blockComment, .docBlockComment: return pieceStart >= start
-            default: return false
-            }
-        }
     }
 }
