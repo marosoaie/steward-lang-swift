@@ -1,4 +1,5 @@
 @testable import StewardSwift
+import SwiftParser
 import Testing
 
 /// A source in which a comment or literal that starts after a bare-slash
@@ -15,6 +16,10 @@ struct RegexLinesTests {
         ("let r = /a/ /** open\nclass Later {}\n*/\n", 1),
         ("let r = /a/; let s = \"\"\"\nclass Later {}\n\"\"\"\n", 1),
         ("let r = /a/; let t = #/\nclass Later {}\n/#\n", 1),
+        // After a literal that closes on the line.
+        ("let r = /a/; let s = \"b\" /* open\nclass Later {}\n*/\n", 1),
+        ("#if compiler(>=99)\nlet r = /a\"/; let s = \"b\" /* \"\n#endif\nclass Later {}\n"
+            + "#if compiler(>=99)\n// */\n#endif\n", 2),
         // A carriage return ends a line too.
         ("let r = /a/ /* open\rclass Later {}\r*/\r", 1),
         ("let a = /x/\nlet r = /a/ /* open\nclass Later {}\n*/\n", 2),
@@ -49,6 +54,26 @@ struct RegexLinesTests {
     @Test("a /…/ literal whose line ends in plain code, or in what started before it, is read", arguments: read)
     func readsOtherwise(source: String) throws {
         _ = try SwiftFile(source: source, path: "A.swift")
+    }
+
+    @Test("a file of many regex literals is checked in linear time: 16,000 take under seven times 4,000's")
+    func manyRegexes() {
+        let checking = { (count: Int) -> () -> Int? in
+            let source = (0..<count).map { "let r\($0) = /a/ // \($0)\n" }.joined()
+            let tree = Parser.parse(source: source)
+            let nodes = Array(tree.preorder())
+            let lines = SourceLines(source: source)
+            return { RegexLines.firstFollowedAcrossLines(in: nodes, source: source, lines: lines) }
+        }
+        let (quarter, full) = (checking(4_000), checking(16_000))
+        #expect(full() == nil)
+        // The faster of five, each way, taken in turns. A linear check
+        // takes four times as long for four times the literals; a search
+        // from the root for each would take sixteen.
+        let clock = ContinuousClock()
+        let rounds = (0..<5).map { _ in (clock.measure { _ = quarter() }, clock.measure { _ = full() }) }
+        let (quarterTime, fullTime) = (rounds.map(\.0).min() ?? .zero, rounds.map(\.1).min() ?? .zero)
+        #expect(fullTime < quarterTime * 7, "\(fullTime) for 16,000 literals, \(quarterTime) for 4,000")
     }
 
     @Test("the refusal says where, and what to move")

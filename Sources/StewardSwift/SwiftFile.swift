@@ -129,7 +129,7 @@ public struct SwiftFile: Sendable {
         }
         let lines = SourceLines(source: source)
         let nodes = Array(tree.preorder())
-        if let line = RegexLines.firstFollowedAcrossLines(in: nodes, of: tree, source: source, lines: lines) {
+        if let line = RegexLines.firstFollowedAcrossLines(in: nodes, source: source, lines: lines) {
             return .failure(.regexFollowedAcrossLines(line: line))
         }
         return .success(SwiftFile(tree: tree, nodes: nodes, lines: lines, path: path))
