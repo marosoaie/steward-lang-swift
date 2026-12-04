@@ -55,14 +55,18 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   reading they belong to. So is a `/…/` literal inside a multi-line
   string's interpolation, which runs on until the parenthesis that
   closes it, and the two readings can count the literal's parentheses
-  differently. So is one whose bytes, read as code, as a compiler that
-  doesn't take it for a literal reads them, hold braces that don't nest
-  or a directive (`#if`, `#elseif`, `#else`, `#endif`), or open a
-  string, raw identifier, extended regex or comment that doesn't close
-  in them, when the rest of its line could close it: a `"`, a `` ` ``,
-  a `/#`, or for a comment anything. One reading would then take code
-  that the other doesn't, and the lines after it would be read in
-  another block or clause than they're built in.
+  differently. So is one with a directive (`#if`, `#elseif`, `#else`,
+  `#endif`) after its start on its line: a compiler skipping an inactive
+  block reads such a line only for directives, where a string left open
+  isn't an error, and can find one the parser reads inside a literal, or
+  miss one it reads. And so is one whose bytes, read as code, as a
+  compiler that doesn't take it for a literal reads them, hold braces
+  that don't nest, or open a string, raw identifier, extended regex or
+  comment that doesn't close in them, when the rest of its line could
+  close it: a `"`, a `` ` ``, a `/#`, or for a comment anything. One
+  reading would then take code that the other doesn't, and the lines
+  after it would be read in another block or clause than they're built
+  in.
 - **It reads source that isn't valid Swift.** Truncated, mutated or
   damaged source is parsed with the parser's repairs, and
   `syntax.hasError` says so. That isn't a refusal.
@@ -141,7 +145,7 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   an unescaped `[`, a `/…/` literal followed on its line by `/*`,
   `"""` or a `#/` that ends it, even a comment closed on that line, one
   inside a multi-line string's interpolation, one whose braces don't
-  nest, such as `/\}/`, or that holds a directive's name after a `#`,
+  nest, such as `/\}/`, or with a directive after its start on its line,
   one holding a `"` or `` ` `` it doesn't close with another after it on
   its line, or ending in `#/` with a `/#` after it, and one whose
   closing slash follows an escaped one, as in `/https:\/\//`, with code

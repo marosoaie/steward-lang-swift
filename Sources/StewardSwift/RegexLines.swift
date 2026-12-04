@@ -18,10 +18,13 @@ import SwiftSyntax
 ///
 /// Braces and directives run on too. A compiler that doesn't take the
 /// literal for one reads its bytes as code, so one whose braces, read
-/// so, don't nest closes or opens a block the parser doesn't, and one
-/// that holds a directive opens or closes a clause where a compiler
-/// skipping a block reads one; either way the lines after it are read in
-/// another. One
+/// so, don't nest closes or opens a block the parser doesn't, and the
+/// lines after it are read in another. A compiler skipping an inactive
+/// block reads its lines only for directives, where a string left open
+/// isn't an error, so the two readings can disagree on whether a
+/// directive stands anywhere on the literal's line, from the literal on:
+/// a literal with `#if`, `#elseif`, `#else` or `#endif` there is
+/// refused, whatever it holds. One
 /// that, read so, opens a string, a raw identifier, an extended regex or
 /// a comment that doesn't close in it takes what follows on its line,
 /// up to what closes that, where the parser takes it for code. So a
@@ -38,9 +41,9 @@ enum RegexLines {
     }
 
     /// How code reads a literal's bytes: to their end, with its braces
-    /// nested and no directive; with a brace that closes what it didn't
-    /// open, one left open, or a directive; or into a string, raw
-    /// identifier, extended regex or comment that doesn't close in them.
+    /// nested; with a brace that closes what it didn't open, or one left
+    /// open; or into a string, raw identifier, extended regex or comment
+    /// that doesn't close in them.
     private enum CodeReading {
         case nested
         case unnested
@@ -58,8 +61,9 @@ enum RegexLines {
 
     /// The line of the first bare-slash regex literal among `nodes`, a
     /// tree's nodes in preorder, that is inside a multi-line string's
-    /// interpolation, whose line, from the literal on, holds `/*`, `"""` or
-    /// a `#/` that ends it, or whose bytes, read as code, move a brace; nil
+    /// interpolation, whose line, from the literal on, holds `/*`, `"""`, a
+    /// `#/` that ends it or a directive, or whose bytes, read as code, move
+    /// code; nil
     /// when there's none. A line ends at a line feed or a carriage return,
     /// as the parser and compilers end one.
     static func firstFollowedAcrossLines(in nodes: [Syntax], source: String, lines: SourceLines) -> Int? {
@@ -72,6 +76,9 @@ enum RegexLines {
                 (closer, bytes.indices.filter { bytes[$0...].starts(with: closer) })
             }
         )
+        let directives = bytes.indices.filter {
+            bytes[$0] == UInt8(ascii: "#") && isDirective(bytes[($0 + 1)...])
+        }
         let spans = regexes.map { regex in
             let start = regex.positionAfterSkippingLeadingTrivia.utf8Offset
             let next = firstIndex(in: lineEnds) { $0 >= start }
@@ -90,7 +97,10 @@ enum RegexLines {
             span.end.map { opensAcrossLines(bytes[span.start..<$0]) } ?? false
         }
         .map(\.regex)
-            + spans.filter { movesCode($0, in: bytes, closers: closers) }.map(\.regex)
+            + spans.filter { span in
+                movesCode(span, in: bytes, closers: closers) || isFollowed(span, by: directives, in: bytes)
+            }
+            .map(\.regex)
         return refused.map { lines.line(of: $0) }.min()
     }
 
@@ -116,9 +126,16 @@ enum RegexLines {
         return isOpener || trimmed.starts(with: "/#".utf8)
     }
 
+    /// Whether one of `positions`, in order, is on `span`'s line, from its
+    /// literal's start on.
+    private static func isFollowed(_ span: Span, by positions: [Int], in bytes: [UInt8]) -> Bool {
+        let next = firstIndex(in: positions) { $0 >= span.start }
+        return next < positions.count && positions[next] < span.end ?? bytes.count
+    }
+
     /// Whether a compiler that doesn't take `span`'s literal for one reads
     /// code other than the parser does: in the literal, when its braces,
-    /// read as code, don't nest or it holds a directive; or after it on its
+    /// read as code, don't nest; or after it on its
     /// line, when its bytes, read so, end in a string, raw identifier,
     /// extended regex or comment that what follows could close. Without
     /// such a closer, a string, identifier or regex left open fails that
@@ -141,8 +158,7 @@ enum RegexLines {
 
     /// How `text`, a literal's bytes from slash to slash, reads as code: a
     /// `"`, with `#`s before it or not, opens a string, a `` ` `` a raw
-    /// identifier, `//` and `/*` a comment, and `#/` an extended regex; and
-    /// `#if`, `#elseif`, `#else` and `#endif` are directives. An
+    /// identifier, `//` and `/*` a comment, and `#/` an extended regex. An
     /// interpolation in a string counts as open to anything, since its code
     /// could hold anything. Each byte is read once.
     private static func codeReading(of text: ArraySlice<UInt8>) -> CodeReading {
@@ -169,8 +185,8 @@ enum RegexLines {
 
     /// Where code read from `index` in `text` goes on: past the string or
     /// raw identifier that starts there, past a run of `#`s, or past the
-    /// byte; or how the reading ends, at a directive or at what starts
-    /// there and doesn't close in `text`.
+    /// byte; or how the reading ends, at what starts there and doesn't
+    /// close in `text`.
     private static func afterCode(in text: ArraySlice<UInt8>, at index: Int) -> Step {
         let rest = text[index...]
         switch text[index] {
@@ -189,15 +205,15 @@ enum RegexLines {
             case UInt8(ascii: "\""):
                 return stringEnd(in: text, from: index + pounds + 1, pounds: pounds)
             default:
-                return pounds == 1 && isDirective(after) ? .end(.unnested) : .next(index + pounds)
+                return .next(index + pounds)
             }
         default:
             return .next(index + 1)
         }
     }
 
-    /// Whether `text` starts with the name of a directive that a compiler
-    /// skipping a block reads wherever it stands.
+    /// Whether `text` starts with the name of a directive, after a `#`,
+    /// which a compiler skipping a block reads wherever it stands.
     private static func isDirective(_ text: ArraySlice<UInt8>) -> Bool {
         ["if", "elseif", "else", "endif"].contains { name in
             text.starts(with: name.utf8) && text.dropFirst(name.utf8.count).first.map { byte in

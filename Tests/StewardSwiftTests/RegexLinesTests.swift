@@ -78,6 +78,39 @@ struct RegexLinesTests {
                 + "#if compiler(>=99)\nlet r2 = /a#endif/\n#endif\nprint(\"built\")\n",
             2
         ),
+        // A directive on the literal's line, which a compiler skipping the
+        // block reads or doesn't whatever the literal holds.
+        (
+            "public struct A {\n#if compiler(>=99)\n  struct B {\n    let q = /\"/; #if compiler(>=99)\n"
+                + "#else\n    public func undocumented() -> Int { 7 }\n#endif\n#if compiler(>=99)\n"
+                + "    let q3 = /\"/; #endif\n  }\n#endif\n}\nprint(A().undocumented())\n",
+            4
+        ),
+        (
+            "#if compiler(>=99)\nlet r = /\"/; #endif\npublic class Decoy { public func documented() {} }\n"
+                + "let q = /\"/; #if compiler(>=99)\n#endif\nprint(\"built\")\n",
+            2
+        ),
+        (
+            "public struct A {\n#if compiler(>=99)\n  struct B {\n"
+                + "    let r = /`\\\"`/ + \"#elseif true //\"\n    public func undocumented() -> Int { 7 }\n"
+                + "#if compiler(>=99)\n    let q = /\"/; #endif\n  }\n#endif\n#if compiler(>=99)\n"
+                + "  let q2 = /\"/; #if compiler(>=99)\n#endif\n#endif\n}\nprint(A().undocumented())\n",
+            4
+        ),
+        (
+            "public struct A {\n#if compiler(>=99)\n  struct B {\n"
+                + "    let r = /'\"' \"/ + \"#elseif true //\"\n    public func undocumented() -> Int { 7 }\n"
+                + "#if compiler(>=99)\n    let q = /\"/; #endif\n  }\n#endif\n#if compiler(>=99)\n"
+                + "  let q2 = /\"/; #if compiler(>=99)\n#endif\n#endif\n}\nprint(A().undocumented())\n",
+            4
+        ),
+        (
+            "#if compiler(>=99)\nlet r = /`\\\"`/ + \"#elseif true //\"\n"
+                + "public class Loose { public func undocumented() {} }\n#endif\nprint(Loose())\n",
+            2
+        ),
+        ("#if compiler(>=99)\nlet r = /'/; #endif // '\nclass Loose {}\n#endif\n", 2),
         // Conservatively, an escaped `/` before the closing one, read as a
         // comment, with code after it.
         ("if s.contains(/https:\\/\\//) { return true }\n", 1),
@@ -174,10 +207,11 @@ struct RegexLinesTests {
     func description() {
         #expect("\(SwiftFile.Refusal.regexFollowedAcrossLines(line: 7))" == """
             Line 7 has a `/…/` literal and, after its start, `/*`, `\"\"\"` or a `#/` that ends the line, which \
-            can open a comment or literal that runs onto later lines; or one that, read as code, holds braces \
-            that don't nest or a directive, or opens a string, comment or literal that the rest of its line can \
+            can open a comment or literal that runs onto later lines, or a directive; or one that, read as code, \
+            holds braces that don't nest, or opens a string, comment or literal that the rest of its line can \
             close; or one inside a multi-line string's interpolation; so the lines after it can't be read \
-            reliably. Put the comment, literal or `/…/` on a line of its own, or the `/…/` outside the string.
+            reliably. Put the comment, literal, directive or `/…/` on a line of its own, or the `/…/` outside \
+            the string.
             """)
     }
 }
