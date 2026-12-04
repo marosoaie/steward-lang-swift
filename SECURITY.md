@@ -61,13 +61,25 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   runs past its deadline, is a failure of the rule, whatever kind the
   rule reports its skips as.
 - **A file with syntax errors is a skip,** a finding of the rule's skip
-  kind (a warning unless the Dangerfile says otherwise) and a log line,
+  kind (a failure unless the Dangerfile says otherwise) and a log line,
   and the rule's check never sees it. So a pull request can keep a file
   from every Swift rule with a syntax error, and the build fails on most
   of those. Not on all: the compiler doesn't parse an inactive
-  `#if compiler(>=…)` block, so a file that builds can hold one. The skip
-  shows in the summary; a Dangerfile that wants it to fail the check sets
-  `reportingSkipsAs: .failure`.
+  `#if compiler(>=…)` block, so a file that builds can hold one. When
+  every error is in such a block, one that stands as a statement or a
+  member and whose condition, or an earlier one's in the same `#if`,
+  names a compiler version, the rule checks the rest of the file with
+  the block's code left out, and the block is a skip of its own, at its
+  line. The parser and the compiler can read such a block differently,
+  so the compiler may build code the rule left out: the skip is the
+  notice. Other errors skip the file, among them one on a
+  directive's line, one in an `#if` in a postfix chain, in a
+  declaration's attributes or in a `switch`, and, with swift-syntax 602,
+  an unclosed `{` before an `#else`. A symbolic link, a submodule and a
+  file over the rule's `limit:` are skips too. Every skip fails the
+  check unless the Dangerfile sets `reportingSkipsAs` to `.warning` or
+  `.message`, one setting for all of them, and then a pull request can
+  pass with one.
 - **It names each file before reading it.** Each rule logs
   "<rule>: checking <path>" before it reads a file, and rules run one
   after another, so the log of a run that dies names the rule and the file
