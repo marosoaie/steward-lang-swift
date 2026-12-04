@@ -15,30 +15,55 @@ import SwiftSyntax
 /// too, until the parenthesis that closes it, and the two readings can
 /// count the literal's parentheses differently, so a `/…/` literal inside
 /// one is refused as well.
+///
+/// Braces run on too. A compiler that doesn't take the literal for one
+/// reads its bytes as code, so one whose braces, read so, don't nest
+/// closes or opens a block the parser doesn't, and the lines after it
+/// are read in another; and one that, read so, opens a string, a raw
+/// identifier, a comment or an extended regex that doesn't close in it
+/// takes the braces after it on its line for part of that, where the
+/// parser takes them for code. So a source is refused there too.
 enum RegexLines {
-    /// A literal, and the end of its line: nil for a source that ends on
-    /// its line, which has no line after it.
+    /// A literal, where its text ends, and the end of its line: nil for a
+    /// source that ends on its line, which has no line after it.
     private struct Span {
         var regex: RegexLiteralExprSyntax
         var start: Int
+        var textEnd: Int
         var end: Int?
+    }
+
+    /// How code reads a literal's bytes: to their end, with its braces
+    /// nested; with a brace that closes what it didn't open, or one left
+    /// open; or into a string, raw identifier, comment or extended regex
+    /// that doesn't close in them.
+    private enum CodeReading {
+        case nested
+        case unnested
+        case open
     }
 
     /// The line of the first bare-slash regex literal among `nodes`, a
     /// tree's nodes in preorder, that is inside a multi-line string's
-    /// interpolation, or whose line, from the literal on, holds `/*`,
-    /// `"""` or a `#/` that ends it; nil when there's none. A line ends at
-    /// a line feed or a carriage return, as the parser and compilers end
-    /// one.
+    /// interpolation, whose line, from the literal on, holds `/*`, `"""` or
+    /// a `#/` that ends it, or whose bytes, read as code, move a brace; nil
+    /// when there's none. A line ends at a line feed or a carriage return,
+    /// as the parser and compilers end one.
     static func firstFollowedAcrossLines(in nodes: [Syntax], source: String, lines: SourceLines) -> Int? {
         let regexes = nodes.compactMap { $0.as(RegexLiteralExprSyntax.self) }.filter { $0.openingPounds == nil }
         guard !regexes.isEmpty else { return nil }
         let bytes = Array(source.utf8)
         let lineEnds = bytes.indices.filter { bytes[$0] == UInt8(ascii: "\n") || bytes[$0] == UInt8(ascii: "\r") }
+        let braces = bytes.indices.filter { bytes[$0] == UInt8(ascii: "{") || bytes[$0] == UInt8(ascii: "}") }
         let spans = regexes.map { regex in
             let start = regex.positionAfterSkippingLeadingTrivia.utf8Offset
             let next = firstIndex(in: lineEnds) { $0 >= start }
-            return Span(regex: regex, start: start, end: next < lineEnds.count ? lineEnds[next] : nil)
+            return Span(
+                regex: regex,
+                start: start,
+                textEnd: regex.endPositionBeforeTrailingTrivia.utf8Offset,
+                end: next < lineEnds.count ? lineEnds[next] : nil
+            )
         }
         // In source order, a line's literals come together, and the first
         // one's span holds the others': only it is scanned, so each line is
@@ -48,6 +73,7 @@ enum RegexLines {
             span.end.map { opensAcrossLines(bytes[span.start..<$0]) } ?? false
         }
         .map(\.regex)
+            + spans.filter { movesBraces($0, in: bytes, braces: braces) }.map(\.regex)
         return refused.map { lines.line(of: $0) }.min()
     }
 
@@ -71,6 +97,95 @@ enum RegexLines {
         }
         let trimmed = line.reversed().drop { $0 == UInt8(ascii: " ") || $0 == UInt8(ascii: "\t") }
         return isOpener || trimmed.starts(with: "/#".utf8)
+    }
+
+    /// Whether a compiler that doesn't take `span`'s literal for one reads
+    /// a brace other than the parser does: one in the literal, when its
+    /// braces, read as code, don't nest, or one after it on its line, when
+    /// its bytes, read so, end in a string, raw identifier, comment or
+    /// extended regex. `braces` are the source's, in order.
+    private static func movesBraces(_ span: Span, in bytes: [UInt8], braces: [Int]) -> Bool {
+        switch codeReading(of: bytes[span.start..<span.textEnd]) {
+        case .nested:
+            return false
+        case .unnested:
+            return true
+        case .open:
+            let next = firstIndex(in: braces) { $0 >= span.textEnd }
+            return next < braces.count && braces[next] < span.end ?? bytes.count
+        }
+    }
+
+    /// How `text`, a literal's bytes from slash to slash, reads as code: a
+    /// `"`, with `#`s before it or not, opens a string, a `` ` `` a raw
+    /// identifier, `//` and `/*` a comment, and `#/` an extended regex. An
+    /// interpolation in a string counts as open, since its code could hold
+    /// anything. Each byte is read once.
+    private static func codeReading(of text: ArraySlice<UInt8>) -> CodeReading {
+        var depth = 0
+        var index = text.startIndex
+        // Imperative: a lexer's states, a byte at a time.
+        while index < text.endIndex {
+            let byte = text[index]
+            if byte == UInt8(ascii: "{") || byte == UInt8(ascii: "}") {
+                depth += byte == UInt8(ascii: "{") ? 1 : -1
+                guard depth >= 0 else { return .unnested }
+                index += 1
+            } else {
+                guard let next = afterCode(in: text, at: index) else { return .open }
+                index = next
+            }
+        }
+        return depth == 0 ? .nested : .unnested
+    }
+
+    /// Where code read from `index` in `text` goes on: past the string or
+    /// raw identifier that starts there, or past the byte; nil when what
+    /// starts there doesn't close in `text`, a string, a raw identifier, a
+    /// comment or an extended regex.
+    private static func afterCode(in text: ArraySlice<UInt8>, at index: Int) -> Int? {
+        let rest = text[index...]
+        switch text[index] {
+        case UInt8(ascii: "`"):
+            return rest.dropFirst().firstIndex(of: UInt8(ascii: "`")).map { $0 + 1 }
+        case UInt8(ascii: "/"):
+            let next = rest.dropFirst().first
+            return next == UInt8(ascii: "/") || next == UInt8(ascii: "*") ? nil : index + 1
+        case UInt8(ascii: "\""), UInt8(ascii: "#"):
+            let pounds = rest.prefix { $0 == UInt8(ascii: "#") }.count
+            switch rest.dropFirst(pounds).first {
+            case UInt8(ascii: "/"):
+                return nil
+            case UInt8(ascii: "\""):
+                return stringEnd(in: text, from: index + pounds + 1, pounds: pounds)
+            default:
+                return index + pounds
+            }
+        default:
+            return index + 1
+        }
+    }
+
+    /// Where a string in `text` whose opening quote had `pounds` `#`s
+    /// before it ends, after its closing quote and `#`s, read from `start`;
+    /// nil when it doesn't end in `text`, or an interpolation starts first.
+    private static func stringEnd(in text: ArraySlice<UInt8>, from start: Int, pounds: Int) -> Int? {
+        let escape = [UInt8(ascii: "\\")] + Array(repeating: UInt8(ascii: "#"), count: pounds)
+        let close = [UInt8(ascii: "\"")] + Array(repeating: UInt8(ascii: "#"), count: pounds)
+        var index = start
+        // Imperative: a lexer's states, a byte at a time.
+        while index < text.endIndex {
+            if text[index...].starts(with: escape) {
+                let escaped = index + escape.count
+                guard escaped < text.endIndex, text[escaped] != UInt8(ascii: "(") else { return nil }
+                index = escaped + 1
+            } else if text[index...].starts(with: close) {
+                return index + close.count
+            } else {
+                index += 1
+            }
+        }
+        return nil
     }
 
     /// The index of the first element of `sorted` that `isAtOrPast`

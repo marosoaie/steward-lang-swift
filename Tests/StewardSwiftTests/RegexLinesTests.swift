@@ -41,7 +41,30 @@ struct RegexLinesTests {
         ("let r = /a/ /* closed */\nclass Kept {}\n", 1),
         ("let r = /a/ /* closed */ ; let s = \"x\"\nclass Kept {}\n", 1),
         ("let s = \"\"\"\n\\(/a/) /* \nclass Kept {}\n\"\"\"\n", 2),
+        // Braces that, read as code, as a compiler that doesn't take the
+        // literal for one reads it, don't nest: in Swift 5 mode, with
+        // `/` operators, the struct closes on line 6.
+        (Self.operators("Int") + "let one = 1\nprivate struct P { static let a = /one } ; let b = one/\n"
+            + "public func undocumented() -> Int { 0 }\nlet c = /one; do { let d = one/ }\n", 6),
+        ("let r = /x } struct Q { y/\nclass Later {}\n", 1),
+        ("let r = /x {/\nclass Later {}\nlet s = /}/\n", 1),
+        // Read so, a string, raw identifier, comment or extended regex that
+        // doesn't close in the literal, then a brace on its line: the struct
+        // is a string to a compiler in Swift 5 mode, and code to the parser.
+        (Self.operators("String") + "let a = /\"/ ; private struct H { let b = /\"/\n"
+            + "public func undocumented() -> Int { 0 }\nlet c = /\"/ ; } ; let d = /\"/\n", 5),
+        ("let r = /#\"/ ; struct H {\n}\n", 1),
+        ("let r = /`/ ; struct H { let s = /`/\n", 1),
+        ("let r = /a\\// ; struct H {\n}\n", 1),
+        ("let r = /^#/ ; struct H {\n}\n", 1),
+        ("let r = /\"\\(/ ; struct H {\n}\n", 1),
     ]
+
+    /// Declarations of `/` as a prefix and a postfix operator on `type`.
+    static func operators(_ type: String) -> String {
+        "prefix operator /\npostfix operator /\nprefix func / (value: \(type)) -> \(type) { value }\n"
+            + "postfix func / (value: \(type)) -> \(type) { value }\n"
+    }
 
     /// Sources read.
     static let read: [String] = [
@@ -64,6 +87,16 @@ struct RegexLinesTests {
         // What the parser doesn't take for a regex.
         "#if compiler(>=99)\nlet r = /a//*\n#endif\nclass Later {}\n#if compiler(>=99)\n*/\n#endif\n",
         "#if compiler(>=99)\nlet r = /a#endif// \"\"\"\nclass Later {}\n#if compiler(>=99)\n// \"\"\"\n#endif\n",
+        // Braces that nest, read as code, and strings and raw identifiers
+        // that close in the literal, or have no brace after them.
+        "if s.contains(/\\{(\\w+)\\}/) {\n}\n",
+        "if s.contains(/a{2,3}/) {\n}\n",
+        "let r = /[{}]/\nclass Kept {}\n",
+        "if s.contains(/\"a\"/) {\n}\n",
+        "if s.contains(/#\"a\"#/) {\n}\n",
+        "if s.contains(/`a`/) {\n}\n",
+        "let r = /\"/\nclass Kept {}\n",
+        "let r = #/\"/# ; struct S {}\n",
     ]
 
     @Test("a comment or literal after a /…/ literal that runs onto later lines refuses the source", arguments: refused)
@@ -80,21 +113,24 @@ struct RegexLinesTests {
 
     @Test(
         "a file of many regex literals is checked in linear time: 16,000 take under seven times 4,000's",
-        arguments: [("\n", false), (";", false), ("; ", false), (";", true)]
+        arguments: [
+            ("\n", false, "/a/"), (";", false, "/a/"), ("; ", false, "/a/"), (";", true, "/a/"),
+            (";", false, "/\"/ {}"),
+        ]
     )
-    func manyRegexes(separator: String, trailed: Bool) {
+    func manyRegexes(separator: String, trailed: Bool, literal: String) {
         let checking = { (count: Int) -> () -> Int? in
             // On lines of their own, or all on one line, with no line feed
             // at the end, or with one and then as many lines of comments.
             let trailer = trailed ? "\n" + String(repeating: "// c\n", count: count) + "let z = 1\n" : ""
-            let source = (0..<count).map { "let r\($0) = /a/" }.joined(separator: separator) + trailer
+            let source = (0..<count).map { "let r\($0) = \(literal)" }.joined(separator: separator) + trailer
             let tree = Parser.parse(source: source)
             let nodes = Array(tree.preorder())
             let lines = SourceLines(source: source)
             return { RegexLines.firstFollowedAcrossLines(in: nodes, source: source, lines: lines) }
         }
         let (quarter, full) = (checking(4_000), checking(16_000))
-        #expect(full() == nil)
+        #expect(full() == (literal == "/a/" ? nil : 1))
         // The faster of five, each way, taken in turns. A linear check
         // takes four times as long for four times the literals; a search
         // from the root for each would take sixteen.
@@ -108,9 +144,10 @@ struct RegexLinesTests {
     func description() {
         #expect("\(SwiftFile.Refusal.regexFollowedAcrossLines(line: 7))" == """
             Line 7 has a `/…/` literal and, after its start, `/*`, `\"\"\"` or a `#/` that ends the line, which \
-            can open a comment or literal that runs onto later lines, or has one inside a multi-line string's \
-            interpolation, so the lines after it can't be read reliably. Put the comment, literal or `/…/` on a \
-            line of its own, or the `/…/` outside the string.
+            can open a comment or literal that runs onto later lines; or one whose braces, read as code, don't \
+            nest, or that, read so, opens a string or comment before a brace on its line; or one inside a \
+            multi-line string's interpolation; so the lines after it can't be read reliably. Put the comment, \
+            literal, brace or `/…/` on a line of its own, or the `/…/` outside the string.
             """)
     }
 }

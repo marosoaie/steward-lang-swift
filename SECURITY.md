@@ -55,7 +55,12 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   reading they belong to. So is a `/…/` literal inside a multi-line
   string's interpolation, which runs on until the parenthesis that
   closes it, and the two readings can count the literal's parentheses
-  differently.
+  differently. So is one whose bytes, read as code, as a compiler that
+  doesn't take it for a literal reads them, hold braces that don't
+  nest, or open a string, raw identifier, comment or extended regex that
+  doesn't close in them, with a brace after it on its line: one reading
+  takes a brace for code that the other doesn't, and the lines after it
+  would be read in another block.
 - **It reads source that isn't valid Swift.** Truncated, mutated or
   damaged source is parsed with the parser's repairs, and
   `syntax.hasError` says so. That isn't a refusal.
@@ -120,8 +125,11 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
 - **It can refuse honest source**, rarely: 513 comparisons with no `{`,
   `}`, `;` or assignment between them, a run of regex literals holding
   an unescaped `[`, a `/…/` literal followed on its line by `/*`,
-  `"""` or a `#/` that ends it, even a comment closed on that line, or
-  one inside a multi-line string's interpolation. A
+  `"""` or a `#/` that ends it, even a comment closed on that line, one
+  inside a multi-line string's interpolation, one whose braces don't
+  nest, such as `/\}/`, or one holding a `"` or `` ` `` it doesn't
+  close, or a `#` before its closing slash, with a brace after it on its
+  line. A
   refusal fails the rule, so please report one as an ordinary bug.
 - **A `/…/` literal's own line, in Swift 5 mode.** The regex-line
   refusal covers the lines after such a literal, not its own. A target
