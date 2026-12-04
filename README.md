@@ -523,7 +523,8 @@ hiding a file:
 - **A file it refuses** is a failure, whatever the skip kind: source
   nested deeper than the parser reads safely, a `/…/` literal whose
   line, from the literal on, holds `/*`, `"""` or a `#/` that ends it,
-  or a read that runs out of time. A pull request's author writes the
+  or that is inside a multi-line string's interpolation, or a read that
+  runs out of time. A pull request's author writes the
   source, so the parse is guarded, and a refused file would otherwise
   hide from every rule:
   > Rule “Async loaders” couldn't read `Sources/Feed/Matrix.swift`. Line 1 nests `[` too deeply, or too often, for the Swift parser to read in bounded time. Split the nested arrays into named constants.

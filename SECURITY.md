@@ -52,7 +52,10 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   read the bytes differently. A source in which that stretch holds
   `/*`, `"""` or a `#/` that ends the line, any of which can open a
   comment or literal that runs onto later lines, is refused, whichever
-  reading they belong to.
+  reading they belong to. So is a `/…/` literal inside a multi-line
+  string's interpolation, which runs on until the parenthesis that
+  closes it, and the two readings can count the literal's parentheses
+  differently.
 - **It reads source that isn't valid Swift.** Truncated, mutated or
   damaged source is parsed with the parser's repairs, and
   `syntax.hasError` says so. That isn't a refusal.
@@ -116,8 +119,9 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   build, as a Dangerfile usually is, is slower.
 - **It can refuse honest source**, rarely: 513 comparisons with no `{`,
   `}`, `;` or assignment between them, a run of regex literals holding
-  an unescaped `[`, or a `/…/` literal followed on its line by `/*`,
-  `"""` or a `#/` that ends it, even a comment closed on that line. A
+  an unescaped `[`, a `/…/` literal followed on its line by `/*`,
+  `"""` or a `#/` that ends it, even a comment closed on that line, or
+  one inside a multi-line string's interpolation. A
   refusal fails the rule, so please report one as an ordinary bug.
 - **A `/…/` literal's own line, in Swift 5 mode.** The regex-line
   refusal covers the lines after such a literal, not its own. A target

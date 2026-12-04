@@ -11,7 +11,10 @@ import SwiftSyntax
 /// (`/*`), a multi-line string (`"""`, raw or not) and a multi-line
 /// extended regex (a `#/` that ends its line). So a source is refused
 /// where one of them is on a `/…/` literal's line, from the literal on,
-/// in whichever reading.
+/// in whichever reading. An interpolation in a multi-line string runs on
+/// too, until the parenthesis that closes it, and the two readings can
+/// count the literal's parentheses differently, so a `/…/` literal inside
+/// one is refused as well.
 enum RegexLines {
     /// A literal, and the end of its line: nil for a source that ends on
     /// its line, which has no line after it.
@@ -22,10 +25,11 @@ enum RegexLines {
     }
 
     /// The line of the first bare-slash regex literal among `nodes`, a
-    /// tree's nodes in preorder, whose line, from the literal on, holds
-    /// `/*`, `"""` or a `#/` that ends it; nil when there's none. A line
-    /// ends at a line feed or a carriage return, as the parser and
-    /// compilers end one.
+    /// tree's nodes in preorder, that is inside a multi-line string's
+    /// interpolation, or whose line, from the literal on, holds `/*`,
+    /// `"""` or a `#/` that ends it; nil when there's none. A line ends at
+    /// a line feed or a carriage return, as the parser and compilers end
+    /// one.
     static func firstFollowedAcrossLines(in nodes: [Syntax], source: String, lines: SourceLines) -> Int? {
         let regexes = nodes.compactMap { $0.as(RegexLiteralExprSyntax.self) }.filter { $0.openingPounds == nil }
         guard !regexes.isEmpty else { return nil }
@@ -40,10 +44,23 @@ enum RegexLines {
         // one's span holds the others': only it is scanned, so each line is
         // scanned once.
         let firsts = spans.indices.filter { $0 == 0 || spans[$0 - 1].end != spans[$0].end }.map { spans[$0] }
-        return firsts.first { span in
+        let refused = regexes.filter(isInMultilineInterpolation) + firsts.filter { span in
             span.end.map { opensAcrossLines(bytes[span.start..<$0]) } ?? false
         }
-        .map { lines.line(of: $0.regex) }
+        .map(\.regex)
+        return refused.map { lines.line(of: $0) }.min()
+    }
+
+    /// Whether `regex` is inside an interpolation of a multi-line string,
+    /// at any depth: one walk of its ancestors, which the tree's depth
+    /// limit bounds. An interpolation's string is its segment list's
+    /// parent.
+    private static func isInMultilineInterpolation(_ regex: RegexLiteralExprSyntax) -> Bool {
+        regex.ancestors.contains { node in
+            node.is(ExpressionSegmentSyntax.self)
+                && node.parent?.parent?.as(StringLiteralExprSyntax.self)?.openingQuote.tokenKind
+                    == .multilineStringQuote
+        }
     }
 
     /// Whether `line`, a line from a literal on, holds `/*` or `"""`, or

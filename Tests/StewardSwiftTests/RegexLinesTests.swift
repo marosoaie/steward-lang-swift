@@ -32,6 +32,11 @@ struct RegexLinesTests {
         ("#if compiler(>=99)\nlet r = /x #/\n#endif\nlet s = \"\"\"\n/#\n#endif\n"
             + "class Later {}\n/*\n\"\"\"\n// */\n", 2),
         ("let r = /a/; let t = #/   \nclass Later {}\n/#\n", 1),
+        // In a multi-line string's interpolation, which the two readings
+        // can close on different lines, at any depth.
+        ("func g(_ a: (Int, Int) -> Int, _ b: ((Int, Int) -> Int, Int)) -> Int { 0 }\nlet s = \"\"\"\n"
+            + "\\(g(/, (/, 1))\n+ { () -> Int in class Later {}; return 0 }())\n\"\"\"\n", 3),
+        ("let s = #\"\"\"\n\\#(f(\"\\(/a/)\"))\n\"\"\"#\n", 2),
         // Conservatively, an opener closed on the line, or in a string.
         ("let r = /a/ /* closed */\nclass Kept {}\n", 1),
         ("let r = /a/ /* closed */ ; let s = \"x\"\nclass Kept {}\n", 1),
@@ -43,6 +48,8 @@ struct RegexLinesTests {
         "let r = /[a-z]+/\nclass Kept {}\n",
         "let r = /a/ // a comment\nclass Kept {}\n",
         "let r = /a/ ; let s = \"/\" // a comment\nclass Kept {}\n",
+        // In a one-line string's interpolation, which can't run on.
+        "let s = \"\\(f(/a/))\"\nclass Kept {}\n",
         // An extended literal reads alike.
         "let r = #/a/# /* open\nclass X {}\n*/\n",
         // The source ends on its line.
@@ -101,8 +108,9 @@ struct RegexLinesTests {
     func description() {
         #expect("\(SwiftFile.Refusal.regexFollowedAcrossLines(line: 7))" == """
             Line 7 has a `/…/` literal and, after its start, `/*`, `\"\"\"` or a `#/` that ends the line, which \
-            can open a comment or literal that runs onto later lines, so the lines after it can't be read \
-            reliably. Put the comment or literal on a line of its own.
+            can open a comment or literal that runs onto later lines, or has one inside a multi-line string's \
+            interpolation, so the lines after it can't be read reliably. Put the comment, literal or `/…/` on a \
+            line of its own, or the `/…/` outside the string.
             """)
     }
 }
