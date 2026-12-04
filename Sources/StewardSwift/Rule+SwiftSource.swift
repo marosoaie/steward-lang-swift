@@ -181,7 +181,7 @@ struct SwiftSourceReading: Sendable {
             if !lines.isEmpty {
                 log.write("""
                     \(rule): read \(changed.path) past syntax errors in `#if` blocks for another compiler, \
-                    at line \(lines.map(String.init).joined(separator: ", "))
+                    at line\(lines.count == 1 ? "" : "s") \(lines.map(String.init).joined(separator: ", "))
                     """)
             }
             return lines.map { versionClause(changed.path, line: $0) } + findings

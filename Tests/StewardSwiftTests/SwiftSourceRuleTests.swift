@@ -254,6 +254,7 @@ struct SwiftSourceRuleTests {
             "Sources/Broken.swift": Self.broken,
             "Sources/Deep.swift": Self.deep,
             "Sources/Later.swift": "#if compiler(>=99)\nlet x = ) ]\n#endif\n",
+            "Sources/Later2.swift": String(repeating: "#if compiler(>=99)\nlet x = ) ]\n#endif\n", count: 2),
         ])
         let outcome = await SwiftRules.run(on: context)
         #expect(outcome.log.contains("""
@@ -263,10 +264,12 @@ struct SwiftSourceRuleTests {
             Functions: checking Sources/Deep.swift
             Functions: checking Sources/Later.swift
             Functions: read Sources/Later.swift past syntax errors in `#if` blocks for another compiler, at line 1
+            Functions: checking Sources/Later2.swift
+            Functions: read Sources/Later2.swift past syntax errors in `#if` blocks for another compiler, at lines 1, 4
 
             """), "\(outcome.log)")
         #expect(outcome.exitStatus == 1)
-        #expect(outcome.report?.findings.map(\.kind) == [.message, .failure, .failure, .failure])
+        #expect(outcome.report?.findings.map(\.kind) == [.message, .failure, .failure, .failure, .failure, .failure])
     }
 
     /// Waits up to ten seconds for `gate`'s runaway to end.
