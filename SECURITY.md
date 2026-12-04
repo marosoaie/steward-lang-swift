@@ -56,11 +56,13 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   string's interpolation, which runs on until the parenthesis that
   closes it, and the two readings can count the literal's parentheses
   differently. So is one whose bytes, read as code, as a compiler that
-  doesn't take it for a literal reads them, hold braces that don't
-  nest, or open a string, raw identifier, comment or extended regex that
-  doesn't close in them, with a brace after it on its line: one reading
-  takes a brace for code that the other doesn't, and the lines after it
-  would be read in another block.
+  doesn't take it for a literal reads them, hold braces that don't nest
+  or a directive (`#if`, `#elseif`, `#else`, `#endif`), or open a
+  string, raw identifier, extended regex or comment that doesn't close
+  in them, when the rest of its line could close it: a `"`, a `` ` ``,
+  a `/#`, or for a comment anything. One reading would then take code
+  that the other doesn't, and the lines after it would be read in
+  another block or clause than they're built in.
 - **It reads source that isn't valid Swift.** Truncated, mutated or
   damaged source is parsed with the parser's repairs, and
   `syntax.hasError` says so. That isn't a refusal.
@@ -127,9 +129,11 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   an unescaped `[`, a `/…/` literal followed on its line by `/*`,
   `"""` or a `#/` that ends it, even a comment closed on that line, one
   inside a multi-line string's interpolation, one whose braces don't
-  nest, such as `/\}/`, or one holding a `"` or `` ` `` it doesn't
-  close, or a `#` before its closing slash, with a brace after it on its
-  line. A
+  nest, such as `/\}/`, or that holds a directive's name after a `#`,
+  one holding a `"` or `` ` `` it doesn't close with another after it on
+  its line, or ending in `#/` with a `/#` after it, and one whose
+  closing slash follows an escaped one, as in `/https:\/\//`, with code
+  after it on its line. A
   refusal fails the rule, so please report one as an ordinary bug.
 - **A `/…/` literal's own line, in Swift 5 mode.** The regex-line
   refusal covers the lines after such a literal, not its own. A target

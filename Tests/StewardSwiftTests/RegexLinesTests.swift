@@ -53,11 +53,34 @@ struct RegexLinesTests {
         // is a string to a compiler in Swift 5 mode, and code to the parser.
         (Self.operators("String") + "let a = /\"/ ; private struct H { let b = /\"/\n"
             + "public func undocumented() -> Int { 0 }\nlet c = /\"/ ; } ; let d = /\"/\n", 5),
-        ("let r = /#\"/ ; struct H {\n}\n", 1),
+        ("let r = /#\"/ ; struct H {} ; let s = \"\"\n", 1),
         ("let r = /`/ ; struct H { let s = /`/\n", 1),
         ("let r = /a\\// ; struct H {\n}\n", 1),
-        ("let r = /^#/ ; struct H {\n}\n", 1),
+        ("let r = /^#/ ; struct H { let s = #/a/# }\n", 1),
         ("let r = /\"\\(/ ; struct H {\n}\n", 1),
+        // Not a brace: what follows the open string closes it, and moves a
+        // comment's text into code.
+        (
+            "func g(_ op: (Int, Int) -> Int, _ s: String) -> Int { 0 }\npublic struct LoadResult { public init() {} }\n"
+                + "let q = g(/,\"/) // \"); public struct Hidden\n{\n  public init() {}\n"
+                + "  public func undocumented() -> LoadResult { LoadResult() }\n}\nprint(Hidden().undocumented())\n",
+            3
+        ),
+        (
+            "#if compiler(>=99)\nlet r = /a\"/; #endif // \"\npublic class Decoy { public func documented() {} }\n"
+                + "#if compiler(>=99)\nlet r2 = /a\"/ // \" #endif\n#endif\nprint(\"built\")\n",
+            2
+        ),
+        // A directive in the literal, which a compiler skipping the block
+        // reads as one.
+        (
+            "#if compiler(>=99)\nlet r = /a#if b/\n#endif\npublic class Decoy { public func documented() {} }\n"
+                + "#if compiler(>=99)\nlet r2 = /a#endif/\n#endif\nprint(\"built\")\n",
+            2
+        ),
+        // Conservatively, an escaped `/` before the closing one, read as a
+        // comment, with code after it.
+        ("if s.contains(/https:\\/\\//) { return true }\n", 1),
     ]
 
     /// Declarations of `/` as a prefix and a postfix operator on `type`.
@@ -97,6 +120,13 @@ struct RegexLinesTests {
         "if s.contains(/`a`/) {\n}\n",
         "let r = /\"/\nclass Kept {}\n",
         "let r = #/\"/# ; struct S {}\n",
+        // Open with nothing after it on the line that could close it: a
+        // compiler that reads it as code can't build it.
+        "if s.contains(/\"/) {\n}\n",
+        "if s.contains(/^#/) {\n}\n",
+        "let r = /#\"/ ; struct H {\n}\n",
+        "if s.contains(/`/) {\n}\n",
+        "let r = /a#ifdef/\nlet s = /#elsewhere/\n",
     ]
 
     @Test("a comment or literal after a /…/ literal that runs onto later lines refuses the source", arguments: refused)
@@ -144,10 +174,10 @@ struct RegexLinesTests {
     func description() {
         #expect("\(SwiftFile.Refusal.regexFollowedAcrossLines(line: 7))" == """
             Line 7 has a `/…/` literal and, after its start, `/*`, `\"\"\"` or a `#/` that ends the line, which \
-            can open a comment or literal that runs onto later lines; or one whose braces, read as code, don't \
-            nest, or that, read so, opens a string or comment before a brace on its line; or one inside a \
-            multi-line string's interpolation; so the lines after it can't be read reliably. Put the comment, \
-            literal, brace or `/…/` on a line of its own, or the `/…/` outside the string.
+            can open a comment or literal that runs onto later lines; or one that, read as code, holds braces \
+            that don't nest or a directive, or opens a string, comment or literal that the rest of its line can \
+            close; or one inside a multi-line string's interpolation; so the lines after it can't be read \
+            reliably. Put the comment, literal or `/…/` on a line of its own, or the `/…/` outside the string.
             """)
     }
 }

@@ -16,13 +16,17 @@ import SwiftSyntax
 /// count the literal's parentheses differently, so a `/…/` literal inside
 /// one is refused as well.
 ///
-/// Braces run on too. A compiler that doesn't take the literal for one
-/// reads its bytes as code, so one whose braces, read so, don't nest
-/// closes or opens a block the parser doesn't, and the lines after it
-/// are read in another; and one that, read so, opens a string, a raw
-/// identifier, a comment or an extended regex that doesn't close in it
-/// takes the braces after it on its line for part of that, where the
-/// parser takes them for code. So a source is refused there too.
+/// Braces and directives run on too. A compiler that doesn't take the
+/// literal for one reads its bytes as code, so one whose braces, read
+/// so, don't nest closes or opens a block the parser doesn't, and one
+/// that holds a directive opens or closes a clause where a compiler
+/// skipping a block reads one; either way the lines after it are read in
+/// another. One
+/// that, read so, opens a string, a raw identifier, an extended regex or
+/// a comment that doesn't close in it takes what follows on its line,
+/// up to what closes that, where the parser takes it for code. So a
+/// source is refused there too, unless nothing after it on its line can
+/// close what it opens, which such a compiler can't then build.
 enum RegexLines {
     /// A literal, where its text ends, and the end of its line: nil for a
     /// source that ends on its line, which has no line after it.
@@ -34,13 +38,22 @@ enum RegexLines {
     }
 
     /// How code reads a literal's bytes: to their end, with its braces
-    /// nested; with a brace that closes what it didn't open, or one left
-    /// open; or into a string, raw identifier, comment or extended regex
-    /// that doesn't close in them.
+    /// nested and no directive; with a brace that closes what it didn't
+    /// open, one left open, or a directive; or into a string, raw
+    /// identifier, extended regex or comment that doesn't close in them.
     private enum CodeReading {
         case nested
         case unnested
-        case open
+        /// What, after the literal on its line, would let what's open
+        /// close and code go on: nil when anything would.
+        case open(closer: [UInt8]?)
+    }
+
+    /// Where reading code goes on from a byte: to the next one to read, or
+    /// to an end, the bytes' reading.
+    private enum Step {
+        case next(Int)
+        case end(CodeReading)
     }
 
     /// The line of the first bare-slash regex literal among `nodes`, a
@@ -54,7 +67,11 @@ enum RegexLines {
         guard !regexes.isEmpty else { return nil }
         let bytes = Array(source.utf8)
         let lineEnds = bytes.indices.filter { bytes[$0] == UInt8(ascii: "\n") || bytes[$0] == UInt8(ascii: "\r") }
-        let braces = bytes.indices.filter { bytes[$0] == UInt8(ascii: "{") || bytes[$0] == UInt8(ascii: "}") }
+        let closers = Dictionary(
+            uniqueKeysWithValues: [[UInt8(ascii: "\"")], [UInt8(ascii: "`")], Array("/#".utf8)].map { closer in
+                (closer, bytes.indices.filter { bytes[$0...].starts(with: closer) })
+            }
+        )
         let spans = regexes.map { regex in
             let start = regex.positionAfterSkippingLeadingTrivia.utf8Offset
             let next = firstIndex(in: lineEnds) { $0 >= start }
@@ -73,7 +90,7 @@ enum RegexLines {
             span.end.map { opensAcrossLines(bytes[span.start..<$0]) } ?? false
         }
         .map(\.regex)
-            + spans.filter { movesBraces($0, in: bytes, braces: braces) }.map(\.regex)
+            + spans.filter { movesCode($0, in: bytes, closers: closers) }.map(\.regex)
         return refused.map { lines.line(of: $0) }.min()
     }
 
@@ -100,27 +117,34 @@ enum RegexLines {
     }
 
     /// Whether a compiler that doesn't take `span`'s literal for one reads
-    /// a brace other than the parser does: one in the literal, when its
-    /// braces, read as code, don't nest, or one after it on its line, when
-    /// its bytes, read so, end in a string, raw identifier, comment or
-    /// extended regex. `braces` are the source's, in order.
-    private static func movesBraces(_ span: Span, in bytes: [UInt8], braces: [Int]) -> Bool {
+    /// code other than the parser does: in the literal, when its braces,
+    /// read as code, don't nest or it holds a directive; or after it on its
+    /// line, when its bytes, read so, end in a string, raw identifier,
+    /// extended regex or comment that what follows could close. Without
+    /// such a closer, a string, identifier or regex left open fails that
+    /// compiler's build. `closers` are where each closer is, in order.
+    private static func movesCode(_ span: Span, in bytes: [UInt8], closers: [[UInt8]: [Int]]) -> Bool {
+        let lineEnd = span.end ?? bytes.count
         switch codeReading(of: bytes[span.start..<span.textEnd]) {
         case .nested:
             return false
         case .unnested:
             return true
-        case .open:
-            let next = firstIndex(in: braces) { $0 >= span.textEnd }
-            return next < braces.count && braces[next] < span.end ?? bytes.count
+        case .open(let closer?):
+            let positions = closers[closer] ?? []
+            let next = firstIndex(in: positions) { $0 >= span.textEnd }
+            return next < positions.count && positions[next] < lineEnd
+        case .open(nil):
+            return bytes[span.textEnd..<lineEnd].contains { $0 != UInt8(ascii: " ") && $0 != UInt8(ascii: "\t") }
         }
     }
 
     /// How `text`, a literal's bytes from slash to slash, reads as code: a
     /// `"`, with `#`s before it or not, opens a string, a `` ` `` a raw
-    /// identifier, `//` and `/*` a comment, and `#/` an extended regex. An
-    /// interpolation in a string counts as open, since its code could hold
-    /// anything. Each byte is read once.
+    /// identifier, `//` and `/*` a comment, and `#/` an extended regex; and
+    /// `#if`, `#elseif`, `#else` and `#endif` are directives. An
+    /// interpolation in a string counts as open to anything, since its code
+    /// could hold anything. Each byte is read once.
     private static func codeReading(of text: ArraySlice<UInt8>) -> CodeReading {
         var depth = 0
         var index = text.startIndex
@@ -131,45 +155,63 @@ enum RegexLines {
                 depth += byte == UInt8(ascii: "{") ? 1 : -1
                 guard depth >= 0 else { return .unnested }
                 index += 1
-            } else {
-                guard let next = afterCode(in: text, at: index) else { return .open }
+                continue
+            }
+            switch afterCode(in: text, at: index) {
+            case .next(let next):
                 index = next
+            case .end(let reading):
+                return reading
             }
         }
         return depth == 0 ? .nested : .unnested
     }
 
     /// Where code read from `index` in `text` goes on: past the string or
-    /// raw identifier that starts there, or past the byte; nil when what
-    /// starts there doesn't close in `text`, a string, a raw identifier, a
-    /// comment or an extended regex.
-    private static func afterCode(in text: ArraySlice<UInt8>, at index: Int) -> Int? {
+    /// raw identifier that starts there, past a run of `#`s, or past the
+    /// byte; or how the reading ends, at a directive or at what starts
+    /// there and doesn't close in `text`.
+    private static func afterCode(in text: ArraySlice<UInt8>, at index: Int) -> Step {
         let rest = text[index...]
         switch text[index] {
         case UInt8(ascii: "`"):
-            return rest.dropFirst().firstIndex(of: UInt8(ascii: "`")).map { $0 + 1 }
+            return rest.dropFirst().firstIndex(of: UInt8(ascii: "`")).map { .next($0 + 1) }
+                ?? .end(.open(closer: [UInt8(ascii: "`")]))
         case UInt8(ascii: "/"):
             let next = rest.dropFirst().first
-            return next == UInt8(ascii: "/") || next == UInt8(ascii: "*") ? nil : index + 1
+            return next == UInt8(ascii: "/") || next == UInt8(ascii: "*") ? .end(.open(closer: nil)) : .next(index + 1)
         case UInt8(ascii: "\""), UInt8(ascii: "#"):
             let pounds = rest.prefix { $0 == UInt8(ascii: "#") }.count
-            switch rest.dropFirst(pounds).first {
+            let after = rest.dropFirst(pounds)
+            switch after.first {
             case UInt8(ascii: "/"):
-                return nil
+                return .end(.open(closer: Array("/#".utf8)))
             case UInt8(ascii: "\""):
                 return stringEnd(in: text, from: index + pounds + 1, pounds: pounds)
             default:
-                return index + pounds
+                return pounds == 1 && isDirective(after) ? .end(.unnested) : .next(index + pounds)
             }
         default:
-            return index + 1
+            return .next(index + 1)
+        }
+    }
+
+    /// Whether `text` starts with the name of a directive that a compiler
+    /// skipping a block reads wherever it stands.
+    private static func isDirective(_ text: ArraySlice<UInt8>) -> Bool {
+        ["if", "elseif", "else", "endif"].contains { name in
+            text.starts(with: name.utf8) && text.dropFirst(name.utf8.count).first.map { byte in
+                !(byte == UInt8(ascii: "_") || (UInt8(ascii: "a")...UInt8(ascii: "z")).contains(byte | 0x20)
+                    || (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(byte))
+            } ?? true
         }
     }
 
     /// Where a string in `text` whose opening quote had `pounds` `#`s
-    /// before it ends, after its closing quote and `#`s, read from `start`;
-    /// nil when it doesn't end in `text`, or an interpolation starts first.
-    private static func stringEnd(in text: ArraySlice<UInt8>, from start: Int, pounds: Int) -> Int? {
+    /// before it ends, read from `start`: past its closing quote and `#`s;
+    /// or open, when it doesn't close in `text`, to anything when an
+    /// interpolation starts first.
+    private static func stringEnd(in text: ArraySlice<UInt8>, from start: Int, pounds: Int) -> Step {
         let escape = [UInt8(ascii: "\\")] + Array(repeating: UInt8(ascii: "#"), count: pounds)
         let close = [UInt8(ascii: "\"")] + Array(repeating: UInt8(ascii: "#"), count: pounds)
         var index = start
@@ -177,15 +219,17 @@ enum RegexLines {
         while index < text.endIndex {
             if text[index...].starts(with: escape) {
                 let escaped = index + escape.count
-                guard escaped < text.endIndex, text[escaped] != UInt8(ascii: "(") else { return nil }
+                guard escaped < text.endIndex, text[escaped] != UInt8(ascii: "(") else {
+                    return .end(.open(closer: nil))
+                }
                 index = escaped + 1
             } else if text[index...].starts(with: close) {
-                return index + close.count
+                return .next(index + close.count)
             } else {
                 index += 1
             }
         }
-        return nil
+        return .end(.open(closer: [UInt8(ascii: "\"")]))
     }
 
     /// The index of the first element of `sorted` that `isAtOrPast`
