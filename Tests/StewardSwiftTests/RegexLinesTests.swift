@@ -155,6 +155,18 @@ struct RegexLinesTests {
                 + "#if compiler(>=99)\n/*\n\"\"\"\n// */\n#endif\n",
             3
         ),
+        // A literal in a one-line string's interpolation, whose bytes, read
+        // as code, hold parentheses that don't nest: a compiler ends the
+        // interpolation elsewhere.
+        (
+            "func q(_ a: (Int, Int) -> Int, _ b: (Int, Int) -> Int) -> Int { 0 }\n"
+                + "func h(_ s: String) -> Int { 0 }\nfunc k(_ c: () -> Void) -> Int { 0 }\npublic struct Outer {\n"
+                + "    let v = \"\\(q(/, (/)) + h(\" + k { \"))\"\n    public class Loose {}\n"
+                + "    public func member() {}\n    let w = \"\\(q(/, (/)) + h(\" }; let z = \"))\"\n}\n",
+            5
+        ),
+        // Conservatively, an escaped `(` in a literal in an interpolation.
+        ("let s = \"\\(s.contains(/\\(/))\"\nclass Kept {}\n", 1),
         // Conservatively, a `"` and then `\(` with a brace after it.
         ("let r = /\"\\(\\d{2}\\)\"/\nclass Kept {}\n", 1),
         // Conservatively, an escaped `/` before the closing one, read as a
@@ -180,6 +192,8 @@ struct RegexLinesTests {
         "let r = #/a/# /* open\nclass X {}\n*/\n",
         "let s = \"\\(text.firstMatch(of: #/[0-9]+/#) != nil)\"\nclass Kept {}\n",
         "let s = \"\\(a.contains(#/x/#)) \\(b.contains(#/y/#))\"\nclass Kept {}\n",
+        // Parentheses that nest in a literal in an interpolation.
+        "let s = \"\\(text.firstMatch(of: /(a|b)+/) != nil)\"\nclass Kept {}\n",
         // The source ends on its line.
         "let r = /a/ /* closed */",
         // On one line, after other comments.

@@ -45,6 +45,9 @@ enum RegexLines {
         /// Whether the literal is a bare-slash one, whose bytes a compiler
         /// can read as code.
         var isBare: Bool
+        /// Whether it's in a string's interpolation, whose end a compiler
+        /// finds by its parentheses.
+        var isInInterpolation: Bool
         var start: Int
         var textEnd: Int
         var end: Int?
@@ -56,6 +59,7 @@ enum RegexLines {
         var opening: TokenSyntax
         var closing: TokenSyntax
         var isBare: Bool
+        var isInInterpolation: Bool
     }
 
     /// How code reads a literal's bytes: to their end, with its braces
@@ -103,6 +107,7 @@ enum RegexLines {
             return Span(
                 regex: Syntax(literal.opening),
                 isBare: literal.isBare,
+                isInInterpolation: literal.isInInterpolation,
                 start: start,
                 textEnd: literal.closing.endPositionBeforeTrailingTrivia.utf8Offset,
                 end: next < lineEnds.count ? lineEnds[next] : nil
@@ -166,20 +171,25 @@ enum RegexLines {
             else { return nil }
             let closingSlash = index + 2 < tokens.count && tokens[index + 2].tokenKind == .regexSlash
                 ? index + 2 : index + 1
+            let isInInterpolation = Syntax(tokens[index]).ancestors.contains { $0.is(ExpressionSegmentSyntax.self) }
             // An extended literal's opening `#` stands right against its
             // slash; a closing one before a bare literal doesn't.
             guard index > 0, case .regexPoundDelimiter = tokens[index - 1].tokenKind,
                   tokens[index - 1].endPositionBeforeTrailingTrivia == tokens[index].positionAfterSkippingLeadingTrivia
-            else { return Literal(opening: tokens[index], closing: tokens[closingSlash], isBare: true) }
-            guard Syntax(tokens[index]).ancestors.contains(where: { $0.is(ExpressionSegmentSyntax.self) }) else {
-                return nil
+            else {
+                return Literal(
+                    opening: tokens[index], closing: tokens[closingSlash], isBare: true,
+                    isInInterpolation: isInInterpolation
+                )
             }
+            guard isInInterpolation else { return nil }
             let hasClosingPound = closingSlash + 1 < tokens.count
                 && { if case .regexPoundDelimiter = tokens[closingSlash + 1].tokenKind { true } else { false } }()
             return Literal(
                 opening: tokens[index - 1],
                 closing: tokens[hasClosingPound ? closingSlash + 1 : closingSlash],
-                isBare: false
+                isBare: false,
+                isInInterpolation: true
             )
         }
     }
@@ -226,7 +236,7 @@ enum RegexLines {
         // A literal the parser left unplaced can run past its line, which
         // is what this guards against.
         guard span.textEnd <= lineEnd else { return true }
-        switch codeReading(of: bytes[span.start..<span.textEnd]) {
+        switch codeReading(of: bytes[span.start..<span.textEnd], countsParentheses: span.isInInterpolation) {
         case .nested:
             return false
         case .unnested:
@@ -246,16 +256,22 @@ enum RegexLines {
     /// interpolation in a string, whose code could hold anything, reads as
     /// braces that don't nest when a brace follows it, and as open to
     /// anything when none does; anything left open after a brace that is
-    /// reads as braces that don't nest. Each byte is read once.
-    private static func codeReading(of text: ArraySlice<UInt8>) -> CodeReading {
-        var depth = 0
+    /// reads as braces that don't nest. With `countsParentheses`, for a
+    /// literal in an interpolation, whose end a compiler finds by its
+    /// parentheses, parentheses that don't nest read as braces that don't.
+    /// Each byte is read once.
+    private static func codeReading(of text: ArraySlice<UInt8>, countsParentheses: Bool) -> CodeReading {
+        // The braces open, and the parentheses.
+        var depths = [0, 0]
         var index = text.startIndex
         // Imperative: a lexer's states, a byte at a time.
         while index < text.endIndex {
             let byte = text[index]
-            if byte == UInt8(ascii: "{") || byte == UInt8(ascii: "}") {
-                depth += byte == UInt8(ascii: "{") ? 1 : -1
-                guard depth >= 0 else { return .unnested }
+            let pair = byte == UInt8(ascii: "{") || byte == UInt8(ascii: "}") ? 0
+                : countsParentheses && (byte == UInt8(ascii: "(") || byte == UInt8(ascii: ")")) ? 1 : nil
+            if let pair {
+                depths[pair] += byte == UInt8(ascii: "{") || byte == UInt8(ascii: "(") ? 1 : -1
+                guard depths[pair] >= 0 else { return .unnested }
                 index += 1
                 continue
             }
@@ -264,11 +280,11 @@ enum RegexLines {
                 index = next
             case .end(let reading):
                 // Braces left open before what opens can't be told closed.
-                if case .open = reading, depth != 0 { return .unnested }
+                if case .open = reading, depths != [0, 0] { return .unnested }
                 return reading
             }
         }
-        return depth == 0 ? .nested : .unnested
+        return depths == [0, 0] ? .nested : .unnested
     }
 
     /// Where code read from `index` in `text` goes on: past the string or

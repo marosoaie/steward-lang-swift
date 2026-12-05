@@ -160,9 +160,11 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   its line, or ending in `#/` with a `/#` after it, one holding a `"`
   and then `\(` with a brace after it, as in `/"\(\d{2}\)"/`, and one whose
   closing slash follows an escaped one, as in `/https:\/\//`, with code
-  after it on its line, and a version block with syntax errors and a
-  line such as `x = a / b /* c */` in it. A refusal fails the rule, so
-  please report one as an ordinary bug.
+  after it on its line, one in a string's interpolation whose
+  parentheses don't balance, as in `"\(s.contains(/\(/))"`, a `#/…/#`
+  one inside a multi-line string's interpolation, and a version block
+  with syntax errors and a line such as `x = a / b /* c */` in it. A
+  refusal fails the rule, so please report one as an ordinary bug.
 - **A `/…/` literal's own line, in Swift 5 mode.** The regex-line
   refusal covers the lines after such a literal, not its own. A target
   built in the Swift 5 language mode without bare-slash regex literals
