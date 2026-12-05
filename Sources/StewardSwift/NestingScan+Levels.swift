@@ -140,7 +140,7 @@ extension NestingScanner {
                 || matchesWord("where", at: 0)
             let goesOnLine = !isAtStartOfLine
                 && ("[(:".utf8.contains(current) || NestingScan.operatorBytes.contains(current)
-                    || ["is", "as"].contains { matchesWord($0, at: 0) })
+                    || matchesWord("is", at: 0) || matchesWord("as", at: 0))
             if goesOnAnyLine || goesOnLine {
                 counts.pendingMarks += 1
                 followsBlock = false
@@ -154,21 +154,22 @@ extension NestingScanner {
         // with the one before. In the pass that reads literals as code, a
         // line that starts with a digit ends a run of `->` too, as a
         // string's lines of `a -> b` would.
-        let continues = NestingScan.continuingLineStarts.contains { matchesWord($0, at: 0) }
-        if followsLineEnd, (current.startsWord && !continues) || (!followsLiterals && startsComment) {
+        let startsWord = current.startsWord
+        let continues = startsWord && (followsLineEnd || followsBlockLine)
+            && NestingScan.continuingLineStarts.contains { matchesWord($0, at: 0) }
+        if followsLineEnd, (startsWord && !continues) || (!followsLiterals && startsComment) {
             counts.ternaries = base.ternaries
             if counts.pendingMarks == 0 { counts.keywords = base.keywords }
         }
-        if followsLineEnd, !followsLiterals, (current.startsWord && !continues) || current.isDigit {
+        if followsLineEnd, !followsLiterals, (startsWord && !continues) || current.isDigit {
             counts.functionTypes = base.functionTypes
         }
         followsLineEnd = false
         // A block closed, then a line that starts with a word but `else`,
         // `where` or one that goes on an expression, or with a macro or an
         // attribute: the statement the block belonged to has ended.
-        let startsStatement = current.startsWord || current == UInt8(ascii: "#") || current == UInt8(ascii: "@")
-        let goesOn = (["else", "where"] + NestingScan.continuingLineStarts).contains { matchesWord($0, at: 0) }
-        if followsBlockLine, startsStatement, !goesOn {
+        let startsStatement = startsWord || current == UInt8(ascii: "#") || current == UInt8(ascii: "@")
+        if followsBlockLine, startsStatement, !continues, !matchesWord("else", at: 0), !matchesWord("where", at: 0) {
             counts.keywords = base.keywords
         }
         if !startsComment || !followsLiterals {

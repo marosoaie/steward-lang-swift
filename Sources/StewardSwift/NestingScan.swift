@@ -356,10 +356,10 @@ struct NestingScanner {
     /// Whether `word` is at `offset` from the cursor, followed by something
     /// that can't continue an identifier.
     func matchesWord(_ word: String, at offset: Int) -> Bool {
-        let letters = Array(word.utf8)
-        let matches = letters.indices.allSatisfy { byte(at: offset + $0) == letters[$0] }
-        guard matches, let next = byte(at: offset + letters.count) else { return matches }
-        return !next.continuesWord
+        let start = index + offset
+        let end = start + word.utf8.count
+        guard start >= 0, end <= bytes.count, bytes[start..<end].elementsEqual(word.utf8) else { return false }
+        return end == bytes.count || !bytes[end].continuesWord
     }
 
     private mutating func replaceTop(with context: Context) {

@@ -37,8 +37,9 @@ enum NonASCIICharacter {
 
     /// How the lexer reads `value`, a scalar's that isn't ASCII.
     static func kind(of value: UInt32) -> Kind {
-        // A byte order mark is trivia wherever a token could start, and
-        // part of a name it's glued to, which changes nothing here.
+        // A byte order mark is trivia wherever a token could start; after
+        // a name's character it goes on the name, which the scan reads
+        // where a name goes on.
         if value == 0xFEFF { return .trivia }
         if contains(combiningMarks, value) { return .mark }
         if contains(operatorStarts, value) || value == 0x201D { return .operatorCharacter }
@@ -117,14 +118,18 @@ extension NestingScanner {
     /// character, where they start a name. Marks on an operator's go on it.
     var followsNameCharacter: Bool {
         var end = index
-        // Imperative: back over the combining marks, a character at a time.
-        while let character = nonASCIICharacter(endingAt: end), character.kind == .mark {
+        var hasMarks = false
+        // Imperative: back over the combining marks, and the byte order
+        // marks, which go on a name as marks do, a character at a time.
+        while let character = nonASCIICharacter(endingAt: end),
+              character.kind == .mark || isByteOrderMark(at: character.start) {
+            hasMarks = hasMarks || character.kind == .mark
             end = character.start
         }
-        let hasMarks = end < index
         guard end > 0 else { return hasMarks }
         guard bytes[end - 1] >= 0x80 else {
-            return hasMarks && !NestingScan.operatorBytes.contains(bytes[end - 1])
+            return end < index && bytes[end - 1].continuesWord
+                || hasMarks && !NestingScan.operatorBytes.contains(bytes[end - 1])
         }
         // Bytes that aren't UTF-8 are trivia.
         guard let base = nonASCIICharacter(endingAt: end) else { return hasMarks }
@@ -143,7 +148,11 @@ extension NestingScanner {
     /// started a name. On anything else, the lexer starts a name with it.
     private var joinsLexemeBefore: Bool {
         let previous = bytes[index - 1]
-        guard previous >= 0x80 else { return previous.continuesWord || NestingScan.operatorBytes.contains(previous) }
+        // A `/` after a `*` ends a comment, after which a mark starts a name.
+        let endsComment = previous == UInt8(ascii: "/") && index > 1 && bytes[index - 2] == UInt8(ascii: "*")
+        guard previous >= 0x80 else {
+            return previous.continuesWord || NestingScan.operatorBytes.contains(previous) && !endsComment
+        }
         guard let character = nonASCIICharacter(endingAt: index) else { return false }
         return character.kind == .mark || character.kind == .operatorCharacter
             || character.kind == .name && !bytes[character.start...].starts(with: [0xE2, 0x80, 0x9C])
@@ -182,10 +191,18 @@ extension NestingScanner {
             takeNamePiece(to: index + character.length)
             lastToken = .word(holdsOpen: false, endsOperand: true)
         case .trivia:
-            break
+            // A byte order mark after a name's character goes on the name.
+            if case .name(let end) = blockLabel, end == index, isByteOrderMark(at: index) {
+                blockLabel = .name(end: index + character.length)
+            }
         }
         advance(by: character.length)
         return true
+    }
+
+    /// Whether a byte order mark, U+FEFF, starts at `position`.
+    func isByteOrderMark(at position: Int) -> Bool {
+        bytes[position...].starts(with: [0xEF, 0xBB, 0xBF])
     }
 
     /// Where the curly-quoted string at the cursor, which the lexer reads

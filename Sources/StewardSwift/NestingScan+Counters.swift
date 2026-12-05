@@ -74,6 +74,9 @@ extension NestingScan {
 
     /// The bytes an operator is made of.
     static let operatorBytes: Set<UInt8> = Set("/=-+!*%<>&|^~?.".utf8)
+
+    /// The bytes after which a word is a name, never a keyword.
+    static let nameMarks: Set<UInt8> = Set("`.$#@".utf8)
 }
 
 /// The counters for the shapes the parser reads by recursing with no
@@ -210,6 +213,9 @@ extension NestingScanner {
             : current == UInt8(ascii: "<") && byte(at: 1) == UInt8(ascii: "#") ? placeholderEnd() : nil
         guard let end else { return (false, nil) }
         scanRawIdentifier(to: end)
+        // A placeholder can stand for a trailing closure, which a label can
+        // follow.
+        if current == UInt8(ascii: "<") { blockLabel = .afterBlock }
         return (true, nil)
     }
 
@@ -258,7 +264,7 @@ extension NestingScanner {
     /// other token ends; a word that starts a declaration ends a type. A
     /// word after `` ` ``, `.`, `$`, `#` or `@` is a name, never a keyword.
     private mutating func scanWord() -> NestingScan.Shape? {
-        let names = [UInt8(ascii: "`"), UInt8(ascii: "."), UInt8(ascii: "$"), UInt8(ascii: "#"), UInt8(ascii: "@")]
+        let names = NestingScan.nameMarks
         // A `.` that ends a longer operator, as in `a...if`, names nothing.
         let isOperatorDot = index > 1 && bytes[index - 1] == UInt8(ascii: ".")
             && NestingScan.operatorBytes.contains(bytes[index - 2])
@@ -268,7 +274,7 @@ extension NestingScanner {
         // opening curly quote after it starts a lexeme of its own.
         let end = index + word.count
         let isGluedToName = followsNameCharacter || (end < bytes.count && bytes[end] >= 0x80
-            && [.name, .mark].contains(NonASCIICharacter.read(in: bytes, at: end).kind)
+            && ([.name, .mark].contains(NonASCIICharacter.read(in: bytes, at: end).kind) || isByteOrderMark(at: end))
             && !bytes[end...].starts(with: [0xE2, 0x80, 0x9C]))
         let isName = index > 0 && !isOperatorDot
             && (bytes[index - 1].continuesWord || names.contains(bytes[index - 1])) || isGluedToName
@@ -362,9 +368,10 @@ extension UInt8 {
         (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(self)
     }
 
-    /// Whether the lexer reads this byte as whitespace: a space, a tab, a
-    /// line break, a vertical tab, a form feed or NUL.
+    /// Whether the lexer reads this byte as trivia: a space, a tab, a line
+    /// break, a vertical tab, a form feed, NUL, or another ASCII control
+    /// character, which it reads as an error's trivia.
     var isSpace: Bool {
-        [0x20, 0x09, 0x0A, 0x0D, 0x0B, 0x0C, 0x00].contains(self)
+        self <= 0x20 || self == 0x7F
     }
 }

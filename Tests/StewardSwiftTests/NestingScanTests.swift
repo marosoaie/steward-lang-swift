@@ -331,6 +331,19 @@ extension NestingScanTests {
         // comment's `;` ends its statements.
         (labelled(" a\u{E9}", after: " /*;*/"), .conditionalOperators),
         (labelled(" \u{E9}a", after: " /*;*/"), .conditionalOperators),
+        // A control character is trivia; a byte order mark after a name's
+        // character goes on the name; a placeholder can stand for a
+        // closure, which a label follows; and a mark after a comment's end
+        // starts a name.
+        (labelled(" \u{01}x"), .conditionalOperators),
+        (labelled(" x\u{7F}"), .conditionalOperators),
+        (labelled(" x\u{FEFF}y"), .conditionalOperators),
+        (labelled(" x: <#c#> y"), .conditionalOperators),
+        (labelled("/**/\u{301}"), .conditionalOperators),
+        ("let x = (" + String(repeating: "if a {}\u{01}, ", count: 600), .prefixKeywords),
+        ("if case " + String(repeating: "let \u{01}", count: 600) + "x = a {}", .prefixKeywords),
+        ("typealias A = Int\nlet x: (A)" + String(repeating: " -> func\u{FEFF}", count: 600), .functionTypes),
+        ("typealias A = Int\nlet x: (A)" + String(repeating: " -> x\u{FEFF}func", count: 600), .functionTypes),
         // A lone `=` or `->` is never a postfix operator, and a `!` or `?`
         // bound to what's before it is a token of its own, as are marks on
         // a name.
