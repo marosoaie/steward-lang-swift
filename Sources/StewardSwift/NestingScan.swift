@@ -301,7 +301,7 @@ struct NestingScanner {
     }
 
     mutating func skipLineComment() {
-        let end = bytes[index...].firstIndex(of: UInt8(ascii: "\n")) ?? bytes.count
+        let end = bytes[index...].firstIndex { $0 == UInt8(ascii: "\n") || $0 == UInt8(ascii: "\r") } ?? bytes.count
         advance(by: end - index)
     }
 
@@ -377,14 +377,14 @@ struct NestingScanner {
                 advance(by: hashes + 2)
                 return openInterpolation()
             }
-            advance(by: hashes + 2)
+            // A `\` leaves a line end after it, which ends a single-line string, as the lexer does.
+            advance(by: hashes + ([UInt8(ascii: "\n"), UInt8(ascii: "\r")].contains(byte(at: hashes + 1) ?? 0) ? 1 : 2))
         case UInt8(ascii: "\"") where closesString(hashes: hashes, isMultiline: isMultiline):
             advance(by: (isMultiline ? 3 : 1) + hashes)
             contexts.removeLast()
             lastToken = .other(UInt8(ascii: "\""))
-        case UInt8(ascii: "\n") where !isMultiline:
-            // An unterminated single-line string ends at the line's end, as
-            // the parser recovers.
+        case UInt8(ascii: "\n") where !isMultiline, UInt8(ascii: "\r") where !isMultiline:
+            // A single-line string ends at a line feed or a carriage return, escaped or not, as the lexer ends it.
             contexts.removeLast()
         default:
             advance()

@@ -1,4 +1,5 @@
 @testable import StewardSwift
+import SwiftParser
 import Testing
 
 /// Shapes spelled as the lexer splits and joins its tokens.
@@ -103,6 +104,40 @@ extension NestingScanTests {
     @Test("shapes spelled as the lexer splits and joins its tokens are counted", arguments: lexemeCases)
     func lexemes(source: String, shape: NestingScan.Shape) {
         #expect(NestingScan.firstExcess(in: source)?.shape == shape)
+    }
+
+    /// Starts of a source that a line end, escaped or not, ends, and the
+    /// line, by line feeds, that what follows starts on.
+    static let lineEndCases: [(start: String, line: Int)] = [
+        ("// note\r", 1), ("let s = \"open\r", 1), ("let s = #\"open\r", 1), ("let s = \"\\(\"open\r", 1),
+        ("let s = \"open\\\n", 2), ("let s = \"open\\\r", 1), ("let s = \"open\\\r\n", 2),
+        ("let s = #\"open\\#\n", 2), ("let s = #\"open\\#\r", 1), ("let s = #\"open\\\n", 2),
+    ]
+
+    @Test(
+        "a line comment and a single-line string end at a line end, escaped or not, as the lexer ends them",
+        arguments: lineEndCases
+    )
+    func lineEndEndsLine(start: String, line: Int) {
+        let tokens = Parser.parse(source: start + "let x = [[a]]").tokens(viewMode: .sourceAccurate)
+        #expect(tokens.contains { $0.tokenKind == .leftSquare })
+        // `[` counts only in the pass that follows literals and comments.
+        let source = start + "let x = " + Self.nested("[", "]", depth: 25)
+        #expect(NestingScan.firstExcess(in: source) == Excess(shape: .squareBrackets, line: line))
+    }
+
+    @Test("a multi-line string goes on past a carriage return")
+    func multilineStringPastCarriageReturn() {
+        let tokens = Parser.parse(source: "let s = \"\"\"\r[[a]]\r\"\"\"\n").tokens(viewMode: .sourceAccurate)
+        #expect(!tokens.contains { $0.tokenKind == .leftSquare })
+        let source = "let s = \"\"\"\r" + Self.nested("[", "]", depth: 25) + "\r\"\"\"\n"
+        #expect(NestingScan.firstExcess(in: source) == nil)
+    }
+
+    @Test("the line end that ends an unterminated string still ends its statement")
+    func unterminatedStringEndsStatement() {
+        let operators = String(repeating: "a ? ", count: 300)
+        #expect(NestingScan.firstExcess(in: "let x = " + operators + "f \"open\n" + operators + "b\n") == nil)
     }
 
     @Test("postfix operators before blocks, and trailing closures' labels, in short statements, pass")
