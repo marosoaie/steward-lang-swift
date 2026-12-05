@@ -64,10 +64,22 @@ extension SwiftSourceRuleTests {
             "#if compiler(>=6.0)\nfunc f() { _ = try!/\"\\(\"/ }\n#endif\npublic class Loose {}\n"
                 + "#if compiler(>=6.0)\n#endif\n",
             "#if compiler(>=99)\nr = \"\\(\"\n#endif\npublic class Loose {}\n#if compiler(>=99)\n#endif\n",
+            // Directives after code, a comment or a form feed on their lines.
+            "#if compiler(>=99)\nr = \"\\(\"\nx #endif\npublic class Loose {}\n/* */ #if compiler(>=99)\n#endif\n",
+            "#if compiler(>=99)\nr = \"\\(\"\n/* */ #endif\npublic class Loose {}\n/* */ #if compiler(>=99)\n"
+                + "#endif\n",
+            "#if compiler(>=99)\nr = \"\\(\"\n\u{0C}#endif\npublic class Loose {}\n\u{0C}#if compiler(>=99)\n"
+                + "#endif\n",
+            // A directive's name in a comment or a string, which the parser
+            // may be out of step on, counts too.
+            "#if compiler(>=99)\nfunc f() {\n    let x = ~~~ new syntax 1 2\n    /* As in:\n    #if DEBUG\n"
+                + "    #endif\n    */\n}\n#endif\nclass Kept {}\n",
+            "#if compiler(>=99)\nfunc f() -> String {\n    let x = ~~~ new syntax 1 2\n    return \"\"\"\n"
+                + "    #if os(Linux)\n    #endif\n    \"\"\"\n}\n#endif\nclass Kept {}\n",
     ]
 
     @Test(
-        "a version block whose directives the parser read past, in text it ran on, is skipped with its file",
+        "a version block with a directive the parser doesn't read as one, anywhere in it, is skipped with its file",
         arguments: foreignDirectiveSources
     )
     func foreignDirectiveInVersionBlock(source: String) async throws {
@@ -95,7 +107,7 @@ extension SwiftSourceRuleTests {
     ]
 
     @Test(
-        "a version block whose comments or strings hold `/*`, `\"\"\"` or a directive is read past",
+        "a version block whose comments or strings hold `/*`, `\"\"\"` or a directive isn't refused",
         arguments: commentSources
     )
     func commentsInVersionBlock(source: String) throws {
