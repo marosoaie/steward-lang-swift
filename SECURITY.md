@@ -159,7 +159,7 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   128 KiB file of that shape and nine minutes on a 1 MiB one; a debug
   build, as a Dangerfile usually is, is slower.
 - **It can refuse honest source**, rarely: 513 comparisons at one level
-  of brackets with no `{`, `}`, `;` or assignment between them, 513
+  of brackets with no `{`, `}`, `;` or assignment between them there, 513
   lines in a row that each end in a regex literal holding a `?`, or a
   word it counts, as in `let r = /a ? b/`, a run of regex literals holding
   an unescaped `[`, a `/…/` literal followed on its line by `/*`,

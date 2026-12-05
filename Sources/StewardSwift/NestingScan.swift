@@ -37,8 +37,8 @@
 /// backstop for time; for stack and memory, nothing contains an overflow,
 /// so what the scan misses ends the run (SECURITY.md).
 ///
-/// It can also refuse honest source, rarely: 513 comparisons with no `{`,
-/// `}`, `;` or assignment between them (in one long test function, say),
+/// It can also refuse honest source, rarely: 513 comparisons at one level
+/// of brackets with no `{`, `}`, `;` or assignment between them there,
 /// or a run of regex literals holding an unescaped `[`, each of which the
 /// first pass counts as left open; and, in the counters, an `else if`
 /// chain of more than 511 branches, a tuple of more than 512 function
@@ -203,8 +203,8 @@ struct NestingScanner {
     private mutating func scanBraceOrSemicolon(_ current: UInt8) {
         counts.angleBrackets = base.angleBrackets
         switch current {
-        case UInt8(ascii: "{"): openLevel(isBlock: true)
-        case UInt8(ascii: "}"): closeLevel()
+        case UInt8(ascii: "{"): openLevel(.brace)
+        case UInt8(ascii: "}"): closeLevel(.brace)
         default: endStatement()
         }
         advance()
@@ -214,14 +214,14 @@ struct NestingScanner {
     /// `\(`.
     private mutating func scanParenthesis(openParentheses: Int, isInterpolation: Bool) {
         if byte(at: 0) == UInt8(ascii: "(") {
-            openLevel(listsElements: true)
+            openLevel(.parenthesis)
             replaceTop(with: .code(openParentheses: openParentheses + 1, isInterpolation: isInterpolation))
         } else if isInterpolation && openParentheses == 0 {
-            closeLevel()
+            closeLevel(.interpolation)
             contexts.removeLast()
             interpolations -= 1
         } else {
-            closeLevel()
+            closeLevel(.parenthesis)
             let open = Swift.max(0, openParentheses - 1)
             replaceTop(with: .code(openParentheses: open, isInterpolation: isInterpolation))
         }
@@ -232,11 +232,11 @@ struct NestingScanner {
     private mutating func scanBracket(_ bracket: UInt8) -> NestingScan.Shape? {
         switch bracket {
         case UInt8(ascii: "["):
-            openLevel(listsElements: true)
+            openLevel(.squareBracket)
             advance()
             return openSquareBracket()
         case UInt8(ascii: "]"):
-            closeLevel()
+            closeLevel(.squareBracket)
             squareBrackets = Swift.max(0, squareBrackets - 1)
             advance()
         case UInt8(ascii: "<"):
@@ -272,7 +272,7 @@ struct NestingScanner {
     }
 
     private mutating func openInterpolation() -> NestingScan.Shape? {
-        openLevel()
+        openLevel(.interpolation)
         contexts.append(.code(openParentheses: 0, isInterpolation: true))
         interpolations += 1
         return interpolations > NestingScan.interpolationDepth ? .interpolation : nil

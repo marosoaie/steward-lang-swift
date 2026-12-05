@@ -21,16 +21,16 @@ extension NestingScanner {
     }
 
     /// A `(`, `[`, `{` or interpolation opens: the counts go on inside it.
-    /// `isBlock` says whether it's a `{`.
     ///
     /// A `{` that can be a block, after what can end an operand, a trailing
     /// closure's `}` among them, takes the innermost pending mark, as the
     /// parser gives an `if` its block; one after `else` takes none, since
     /// its `if` took one. After an operator, `(` or `,`, or a keyword that
     /// takes an operand, a `{` opens a closure, and takes none.
-    mutating func openLevel(isBlock: Bool = false, listsElements: Bool = false) {
+    mutating func openLevel(_ bracket: RecursionCounts.Bracket) {
+        let isBlock = bracket == .brace
         var saved = counts
-        saved.listsElements = listsElements
+        saved.bracket = bracket
         let endsOperand = switch tokenBefore {
         case .word(_, let endsOperand): endsOperand
         case .other(let byte):
@@ -98,17 +98,38 @@ extension NestingScanner {
         return bytes[next] != UInt8(ascii: "\n") && bytes[next] != UInt8(ascii: "\r") && !isComment
     }
 
-    /// A bracket closes: the counts are back to its opening's. After a
-    /// statement's block, the statement ends at a line that starts with a
-    /// word but `else` or `where`.
-    mutating func closeLevel() {
-        if let saved = bases.popLast() {
-            counts = saved
-            followsBlock = saved.opensBlock
-            closedMayBeTrailingClosure = saved.mayBeTrailingClosure
-            counts.opensBlock = false
-            counts.mayBeTrailingClosure = false
+    /// A bracket closes: the counts are back to its opening's. A `)` or a
+    /// `]` closes the innermost level only when its own kind opened it, as
+    /// the parser skips a stray one inside an attribute's parentheses; a
+    /// `}`, the innermost `{` in its interpolation, and the `(` and `[` left
+    /// open inside it; an interpolation's `)`, the interpolation and all
+    /// inside it. The parser nests no deeper than its limit, so a level
+    /// past it, as a regex literal's brackets can open, isn't the parser's,
+    /// and its close takes back no `<`. After a statement's block, the
+    /// statement ends at a line that starts with a word but `else` or
+    /// `where`.
+    mutating func closeLevel(_ bracket: RecursionCounts.Bracket) {
+        let closed: Int? = switch bracket {
+        case .parenthesis, .squareBracket:
+            bases.last?.bracket == bracket ? bases.count - 1 : nil
+        case .brace:
+            bases.lastIndex { $0.bracket == .brace || $0.bracket == .interpolation }
+                .flatMap { bases[$0].bracket == .brace ? $0 : nil }
+        case .interpolation:
+            bases.lastIndex { $0.bracket == .interpolation }
         }
+        guard let closed else { return }
+        let saved = bases[closed]
+        bases.removeSubrange(closed...)
+        let angleBrackets = counts.angleBrackets
+        counts = saved
+        if closed >= SwiftFile.maximumNestingLevel {
+            counts.angleBrackets = Swift.max(saved.angleBrackets, angleBrackets)
+        }
+        followsBlock = saved.opensBlock
+        closedMayBeTrailingClosure = saved.mayBeTrailingClosure
+        counts.opensBlock = false
+        counts.mayBeTrailingClosure = false
     }
 
     /// A `;`, which ends a statement at this level.
