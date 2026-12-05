@@ -157,9 +157,13 @@ enum RegexLines {
     /// line, when its bytes, read so, end in a string, raw identifier,
     /// extended regex or comment that what follows could close. Without
     /// such a closer, a string, identifier or regex left open fails that
-    /// compiler's build. `closers` are where each closer is, in order.
+    /// compiler's build. One that runs past its line's end does too.
+    /// `closers` are where each closer is, in order.
     private static func movesCode(_ span: Span, in bytes: [UInt8], closers: [[UInt8]: [Int]]) -> Bool {
         let lineEnd = span.end ?? bytes.count
+        // A literal the parser left unplaced can run past its line, which
+        // is what this guards against.
+        guard span.textEnd <= lineEnd else { return true }
         switch codeReading(of: bytes[span.start..<span.textEnd]) {
         case .nested:
             return false
