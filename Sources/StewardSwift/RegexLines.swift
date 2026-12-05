@@ -30,15 +30,32 @@ import SwiftSyntax
 /// up to what closes that, where the parser takes it for code. So a
 /// source is refused there too, unless nothing after it on its line can
 /// close what it opens, which such a compiler can't then build.
+///
+/// A compiler finds a string interpolation's end by a scan that knows no
+/// regex literal, so an extended literal (`#/…/#`) inside one is read
+/// differently too: it is refused inside a multi-line string's
+/// interpolation, and where an opener or a directive follows it on its
+/// line. Elsewhere both read it alike.
 enum RegexLines {
     /// A literal, where its text ends, and the end of its line: nil for a
     /// source that ends on its line, which has no line after it.
     private struct Span {
-        /// The literal's opening slash.
+        /// The literal's opening slash, or its `#`.
         var regex: Syntax
+        /// Whether the literal is a bare-slash one, whose bytes a compiler
+        /// can read as code.
+        var isBare: Bool
         var start: Int
         var textEnd: Int
         var end: Int?
+    }
+
+    /// A literal's first token and its last, and whether it's a bare-slash
+    /// one.
+    private struct Literal {
+        var opening: TokenSyntax
+        var closing: TokenSyntax
+        var isBare: Bool
     }
 
     /// How code reads a literal's bytes: to their end, with its braces
@@ -68,7 +85,7 @@ enum RegexLines {
     /// when there's none. A line ends at a line feed or a carriage return,
     /// as the parser and compilers end one.
     static func firstFollowedAcrossLines(in nodes: [Syntax], source: String, lines: SourceLines) -> Int? {
-        let regexes = bareLiterals(in: nodes.compactMap { $0.as(TokenSyntax.self) })
+        let regexes = literals(in: nodes.compactMap { $0.as(TokenSyntax.self) })
         guard !regexes.isEmpty else { return nil }
         let bytes = Array(source.utf8)
         let lineEnds = bytes.indices.filter { bytes[$0] == UInt8(ascii: "\n") || bytes[$0] == UInt8(ascii: "\r") }
@@ -80,13 +97,14 @@ enum RegexLines {
         let directives = bytes.indices.filter {
             bytes[$0] == UInt8(ascii: "#") && isDirective(bytes[($0 + 1)...])
         }
-        let spans = regexes.map { opening, closing in
-            let start = opening.positionAfterSkippingLeadingTrivia.utf8Offset
+        let spans = regexes.map { literal in
+            let start = literal.opening.positionAfterSkippingLeadingTrivia.utf8Offset
             let next = firstIndex(in: lineEnds) { $0 >= start }
             return Span(
-                regex: Syntax(opening),
+                regex: Syntax(literal.opening),
+                isBare: literal.isBare,
                 start: start,
-                textEnd: closing.endPositionBeforeTrailingTrivia.utf8Offset,
+                textEnd: literal.closing.endPositionBeforeTrailingTrivia.utf8Offset,
                 end: next < lineEnds.count ? lineEnds[next] : nil
             )
         }
@@ -99,31 +117,42 @@ enum RegexLines {
         }
         .map(\.regex)
             + spans.filter { span in
-                movesCode(span, in: bytes, closers: closers) || isFollowed(span, by: directives, in: bytes)
+                (span.isBare && movesCode(span, in: bytes, closers: closers))
+                    || isFollowed(span, by: directives, in: bytes)
             }
             .map(\.regex)
         return refused.map { lines.line(of: $0) }.min()
     }
 
     /// The bare-slash literals among `tokens`, a tree's tokens in source
-    /// order, by their opening slash and their last token: a `/` the lexer
-    /// read as a regex's opening, a pattern after it and no `#` before it,
-    /// through the `/` that closes it. Tokens tell them, so a literal the
-    /// parser left as text it couldn't place counts as one it placed.
-    private static func bareLiterals(in tokens: [TokenSyntax]) -> [(TokenSyntax, TokenSyntax)] {
+    /// order, and the extended ones inside a string's interpolation, by
+    /// their first token and their last, and whether each is bare: a `/`
+    /// the lexer read as a regex's opening, with a pattern after it,
+    /// through the `/` that closes it, and for an extended one the `#`s
+    /// around them. Tokens tell them, so a literal the parser left as text
+    /// it couldn't place counts as one it placed.
+    private static func literals(in tokens: [TokenSyntax]) -> [Literal] {
         tokens.indices.compactMap { index in
             guard tokens[index].tokenKind == .regexSlash, index + 1 < tokens.count,
                   case .regexLiteralPattern = tokens[index + 1].tokenKind
             else { return nil }
+            let closingSlash = index + 2 < tokens.count && tokens[index + 2].tokenKind == .regexSlash
+                ? index + 2 : index + 1
             // An extended literal's opening `#` stands right against its
             // slash; a closing one before a bare literal doesn't.
-            if index > 0, case .regexPoundDelimiter = tokens[index - 1].tokenKind,
-               tokens[index - 1].endPositionBeforeTrailingTrivia == tokens[index].positionAfterSkippingLeadingTrivia {
+            guard index > 0, case .regexPoundDelimiter = tokens[index - 1].tokenKind,
+                  tokens[index - 1].endPositionBeforeTrailingTrivia == tokens[index].positionAfterSkippingLeadingTrivia
+            else { return Literal(opening: tokens[index], closing: tokens[closingSlash], isBare: true) }
+            guard Syntax(tokens[index]).ancestors.contains(where: { $0.is(ExpressionSegmentSyntax.self) }) else {
                 return nil
             }
-            let closing = index + 2 < tokens.count && tokens[index + 2].tokenKind == .regexSlash
-                ? tokens[index + 2] : tokens[index + 1]
-            return (tokens[index], closing)
+            let hasClosingPound = closingSlash + 1 < tokens.count
+                && { if case .regexPoundDelimiter = tokens[closingSlash + 1].tokenKind { true } else { false } }()
+            return Literal(
+                opening: tokens[index - 1],
+                closing: tokens[hasClosingPound ? closingSlash + 1 : closingSlash],
+                isBare: false
+            )
         }
     }
 

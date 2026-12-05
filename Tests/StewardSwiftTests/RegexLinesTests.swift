@@ -137,6 +137,24 @@ struct RegexLinesTests {
                 + "let w = /\"(\\(1)\" + [1].map { x in x/\n}\n",
             6
         ),
+        // An extended literal in an interpolation, whose end a compiler
+        // finds by a scan that knows no regex literal: with an opener after
+        // it on its line, in a one-line string, and in a multi-line one.
+        (
+            "#if compiler(>=99)\nlet s = \"\\(#/\"/# + /* \")\"\n#endif\nclass Loose {}\n"
+                + "#if compiler(>=99)\n// */ 1)\"\n#endif\n",
+            2
+        ),
+        (
+            "#if compiler(>=99)\nlet s = \"\\(#/\"\"\"/#)\"\n/*\n\"\"\"\n#endif\nclass Loose {}\n"
+                + "#if compiler(>=99)\n// */\n#endif\n",
+            2
+        ),
+        (
+            "#if compiler(>=99)\nlet s = \"\"\"\n\\( #/)\"\"\"/# )\n#endif\nclass Loose {}\n"
+                + "#if compiler(>=99)\n/*\n\"\"\"\n// */\n#endif\n",
+            3
+        ),
         // Conservatively, a `"` and then `\(` with a brace after it.
         ("let r = /\"\\(\\d{2}\\)\"/\nclass Kept {}\n", 1),
         // Conservatively, an escaped `/` before the closing one, read as a
@@ -157,8 +175,11 @@ struct RegexLinesTests {
         "let r = /a/ ; let s = \"/\" // a comment\nclass Kept {}\n",
         // In a one-line string's interpolation, which can't run on.
         "let s = \"\\(f(/a/))\"\nclass Kept {}\n",
-        // An extended literal reads alike.
+        // An extended literal reads alike, but in an interpolation with an
+        // opener or a directive after it, or in a multi-line string's.
         "let r = #/a/# /* open\nclass X {}\n*/\n",
+        "let s = \"\\(text.firstMatch(of: #/[0-9]+/#) != nil)\"\nclass Kept {}\n",
+        "let s = \"\\(a.contains(#/x/#)) \\(b.contains(#/y/#))\"\nclass Kept {}\n",
         // The source ends on its line.
         "let r = /a/ /* closed */",
         // On one line, after other comments.
@@ -238,12 +259,12 @@ struct RegexLinesTests {
     @Test("the refusal says where, and what to move")
     func description() {
         #expect("\(SwiftFile.Refusal.regexFollowedAcrossLines(line: 7))" == """
-            Line 7 has a `/…/` literal and, after its start, `/*`, `\"\"\"` or a `#/` that ends the line, which \
-            can open a comment or literal that runs onto later lines, or a directive; or one that, read as code, \
-            holds braces that don't nest, or opens a string, comment or literal that the rest of its line can \
-            close; or one inside a multi-line string's interpolation; so the lines after it can't be read \
-            reliably. Put the comment, literal, directive or `/…/` on a line of its own, or the `/…/` outside \
-            the string.
+            Line 7 has a `/…/` literal, or a `#/…/#` one in an interpolation, and, after its start, `/*`, \
+            `\"\"\"` or a `#/` that ends the line, which can open a comment or literal that runs onto later lines, \
+            or a directive; or one that, read as code, holds braces that don't nest, or opens a string, comment \
+            or literal that the rest of its line can close; or one inside a multi-line string's interpolation; \
+            so the lines after it can't be read reliably. Put the comment, literal, directive or `/…/` on a line \
+            of its own, or the regex literal outside the string.
             """)
     }
 }

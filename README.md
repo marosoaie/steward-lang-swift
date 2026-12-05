@@ -535,7 +535,8 @@ hiding a file:
 - **A file it refuses** is a failure, whatever the skip kind: source
   nested deeper than the parser reads safely, a `/…/` literal whose
   line, from the literal on, holds `/*`, `"""` or a `#/` that ends it,
-  or that is inside a multi-line string's interpolation, or a read that
+  or that is inside a multi-line string's interpolation (a `#/…/#` one
+  too, in an interpolation), or a read that
   runs out of time. A pull request's author writes the
   source, so the parse is guarded, and a refused file would otherwise
   hide from every rule:

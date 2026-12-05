@@ -70,6 +70,10 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   other doesn't, and the lines after it would be read in another block
   or clause than they're built in. A literal the parser couldn't place,
   in a file with syntax errors, that runs past its line is refused too.
+  A compiler finds an interpolation's end by a scan that knows no regex
+  literal, so an extended one (`#/…/#`) in a string's interpolation is
+  refused inside a multi-line string, and where `/*`, `"""`, a `#/` that
+  ends the line or a directive follows it on its line.
 - **It reads source that isn't valid Swift.** Truncated, mutated or
   damaged source is parsed with the parser's repairs, and
   `syntax.hasError` says so. That isn't a refusal.
