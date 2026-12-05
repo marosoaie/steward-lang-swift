@@ -90,10 +90,10 @@ extension SwiftSourceRuleTests {
         #expect(found.first?.text.contains("skipped `Sources/Never.swift`, with syntax errors") == true, "\(found)")
     }
 
-    /// Version blocks with a string the parser couldn't read, in its text
-    /// or an interpolation, whose end a compiler skipping the block finds
-    /// elsewhere.
-    static let brokenStringSources: [String] = [
+    /// Version blocks with a literal the parser couldn't read, a string's
+    /// or a regex's, or a lexeme the lexer couldn't, whose end a compiler
+    /// skipping the block finds elsewhere.
+    static let brokenLiteralSources: [String] = [
         "#if compiler(>=99)\nlet s = \"\\(1\" #if X\n#endif\nclass Loose {}\n#if compiler(>=99)\n"
             + "let t = \"\\(1\" #endif\n#endif\n",
         "struct S {\n#if compiler(>=99)\nlet s = \"\\(1\" #if X\n#endif\nfunc load() -> LoadResult { fatalError() }\n"
@@ -102,13 +102,23 @@ extension SwiftSourceRuleTests {
             + "let t = \"*/\" // \"\n",
         "#if compiler(>=99)\nlet s = \"\"\"\n\\(x // )\n\"\"\"\n#endif\n/*\n\"\"\"\n)\n\"\"\"\n#endif\nclass Loose {}\n"
             + "let t = \"*/\" // \"\n",
+        // A string the parser left outside a literal, an extended regex
+        // with a `#` too many, and an opening curly quote.
+        "struct S {\n#if compiler(>=99)\n} \"\\(1 } #if X\n#endif\nfunc load() -> LoadResult { fatalError() }\n"
+            + "#if compiler(>=99)\n} \"\\(1 } #endif\n#endif\n}\nstruct LoadResult {}\n",
+        "struct S {\n#if compiler(>=99)\nlet r = #/a/##\"\" #if X\n#endif\n"
+            + "func load() -> LoadResult { fatalError() }\n"
+            + "#if compiler(>=99)\nlet t = #/a/##\"\" #endif\n#endif\n}\nstruct LoadResult {}\n",
+        "struct S {\n#if compiler(>=99)\nlet s = \u{201C}\\\"\" #if X\n#endif\n"
+            + "func load() -> LoadResult { fatalError() }\n"
+            + "#if compiler(>=99)\nlet t = \u{201C}\\\"\" #endif\n#endif\n}\nstruct LoadResult {}\n",
     ]
 
     @Test(
-        "a version block with a string the parser couldn't read is skipped with its file",
-        arguments: brokenStringSources
+        "a version block with a literal the parser couldn't read, or a lexeme the lexer couldn't, is skipped",
+        arguments: brokenLiteralSources
     )
-    func brokenStringInVersionBlock(source: String) async throws {
+    func brokenLiteralInVersionBlock(source: String) async throws {
         let context = try Self.created(["Sources/Never.swift": source])
         let rule = Rule.swiftSource("Functions", reportingSkipsAs: .warning, Self.everyFunction)
         let found = try await rule.evaluate(context)

@@ -215,10 +215,11 @@ struct SwiftSourceReading: Sendable {
             }
             // A block whose directives the parser read past, in text it ran
             // on, ends elsewhere for a compiler skipping it, and so may one
-            // with a string the parser couldn't read: such a compiler finds a
-            // string's end, and an interpolation's, by a scan of its own.
+            // with a literal the parser couldn't read, or a lexeme the
+            // lexer couldn't: such a compiler finds where a string or a
+            // regex ends by a scan of its own.
             guard VersionClauses.directivesAreOwn(clauses, in: file.syntax, source: source),
-                  !VersionClauses.holdsBrokenString(tokens) else { return .damaged }
+                  !VersionClauses.holdsBrokenLiteral(tokens) else { return .damaged }
             switch parse(VersionClauses.blanking(clauses, in: source), changed.path) {
             case .failure(let refusal):
                 // A refusal fails the rule, whichever reading it comes from.

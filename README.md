@@ -527,8 +527,8 @@ hiding a file:
   Any other error skips the file: a version block whose code holds a
   directive the parser doesn't read as one, a `#if`, `#elseif`, `#else`
   or `#endif` anywhere on a line, in a comment or a string too, or a
-  string with an error, in its text or an interpolation, one on a
-  directive's own line, one in an `#if` in a postfix chain, in a
+  string or regex literal the parser couldn't read, or a lexeme the
+  lexer couldn't, one on a directive's own line, one in an `#if` in a postfix chain, in a
   declaration's attributes or in a `switch`, and, with swift-syntax 602,
   an unclosed `{` before an `#else`. A skip fails the check, so a pull
   request can't pass by keeping code from a rule. A Dangerfile whose

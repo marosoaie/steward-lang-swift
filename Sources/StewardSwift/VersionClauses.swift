@@ -119,12 +119,23 @@ enum VersionClauses {
         }
     }
 
-    /// Whether a string literal among `tokens`, a tree's, has an error, in
-    /// its text or in an interpolation.
-    static func holdsBrokenString(_ tokens: [TokenSyntax]) -> Bool {
+    /// Whether a token among `tokens`, a tree's, is one the lexer couldn't
+    /// read, or a delimiter of a string or a regex literal outside an
+    /// error-free literal of its own kind: a compiler skipping a block
+    /// finds where such a literal ends by a scan of its own.
+    static func holdsBrokenLiteral(_ tokens: [TokenSyntax]) -> Bool {
         tokens.contains { token in
-            [.stringQuote, .multilineStringQuote, .singleQuote].contains(token.tokenKind)
-                && token.parent?.as(StringLiteralExprSyntax.self)?.hasError == true
+            if token.tokenDiagnostic?.severity == .error { return true }
+            switch token.tokenKind {
+            case .stringQuote, .multilineStringQuote, .singleQuote, .rawStringPoundDelimiter:
+                let literal = token.parent?.as(StringLiteralExprSyntax.self).map(Syntax.init)
+                    ?? token.parent?.as(SimpleStringLiteralExprSyntax.self).map(Syntax.init)
+                return literal?.hasError ?? true
+            case .regexSlash, .regexPoundDelimiter, .regexLiteralPattern:
+                return token.parent?.as(RegexLiteralExprSyntax.self)?.hasError ?? true
+            default:
+                return false
+            }
         }
     }
 

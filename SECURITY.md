@@ -105,9 +105,10 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   parser does. Other errors skip the file, among them a version block
   whose code holds a directive the parser doesn't read as one, a `#if`,
   `#elseif`, `#else` or `#endif` anywhere on a line, in a comment or a
-  string too, or a string with an error, in its text or an
-  interpolation, whose end such a compiler finds by a scan of its own,
-  one on a directive's line, one in an `#if` in a postfix
+  string too, or a string or regex literal the parser couldn't read,
+  in its text or an interpolation, or a lexeme the lexer couldn't, whose
+  end such a compiler finds by a scan of its own, one on a directive's
+  line, one in an `#if` in a postfix
   chain, in a declaration's attributes or in a `switch`, and, with
   swift-syntax 602, an unclosed `{` before an `#else`. A symbolic link,
   a submodule and a file over the rule's `limit:` are skips too. Every
