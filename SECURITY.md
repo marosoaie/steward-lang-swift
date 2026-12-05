@@ -63,10 +63,13 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   compiler that doesn't take it for a literal reads them, hold braces
   that don't nest, or open a string, raw identifier, extended regex or
   comment that doesn't close in them, when the rest of its line could
-  close it: a `"`, a `` ` ``, a `/#`, or for a comment anything. One
-  reading would then take code that the other doesn't, and the lines
-  after it would be read in another block or clause than they're built
-  in.
+  close it: a `"`, a `` ` ``, a `/#`, or for a comment anything. An
+  interpolation in such a string, whose code can't be followed, counts
+  as braces that don't nest when a brace comes after it, and as open to
+  anything when none does. One reading would then take code that the
+  other doesn't, and the lines after it would be read in another block
+  or clause than they're built in. A literal the parser couldn't place,
+  in a file with syntax errors, that runs past its line is refused too.
 - **It reads source that isn't valid Swift.** Truncated, mutated or
   damaged source is parsed with the parser's repairs, and
   `syntax.hasError` says so. That isn't a refusal.
@@ -147,7 +150,8 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   inside a multi-line string's interpolation, one whose braces don't
   nest, such as `/\}/`, or with a directive after its start on its line,
   one holding a `"` or `` ` `` it doesn't close with another after it on
-  its line, or ending in `#/` with a `/#` after it, and one whose
+  its line, or ending in `#/` with a `/#` after it, one holding a `"`
+  and then `\(` with a brace after it, as in `/"\(\d{2}\)"/`, and one whose
   closing slash follows an escaped one, as in `/https:\/\//`, with code
   after it on its line. A
   refusal fails the rule, so please report one as an ordinary bug.

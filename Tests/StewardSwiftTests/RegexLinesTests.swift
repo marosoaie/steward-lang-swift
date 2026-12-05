@@ -137,6 +137,8 @@ struct RegexLinesTests {
                 + "let w = /\"(\\(1)\" + [1].map { x in x/\n}\n",
             6
         ),
+        // Conservatively, a `"` and then `\(` with a brace after it.
+        ("let r = /\"\\(\\d{2}\\)\"/\nclass Kept {}\n", 1),
         // Conservatively, an escaped `/` before the closing one, read as a
         // comment, with code after it.
         ("if s.contains(/https:\\/\\//) { return true }\n", 1),
