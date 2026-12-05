@@ -321,6 +321,13 @@ extension NestingScanTests {
             + String(repeating: " : a", count: 601)
     }
 
+    /// A `? :` whose middle operands each end in `cast`, a cast across a
+    /// line, nested past the limit.
+    static func casts(_ cast: String) -> String {
+        "let a = true, b = 1\nlet v = " + String(repeating: "a ? \(cast) + ", count: 600) + "1"
+            + String(repeating: " : 1", count: 600)
+    }
+
     static let lexemeCases: [(String, NestingScan.Shape)] = [
         // A label is one name, however the lexer spells it.
         (labelled(" else"), .conditionalOperators),
@@ -340,6 +347,16 @@ extension NestingScanTests {
         (labelled(" x\u{FEFF}y"), .conditionalOperators),
         (labelled(" x: <#c#> y"), .conditionalOperators),
         (labelled("/**/\u{301}"), .conditionalOperators),
+        // A placeholder can itself be a label's name; and a word after a
+        // number, a raw identifier or a raw string is a token of its own,
+        // as is one after marks the lexer starts a name with.
+        (labelled(" <#x#>"), .conditionalOperators),
+        (casts("1.5as\nDouble"), .conditionalOperators),
+        (casts("`b`as\nInt"), .conditionalOperators),
+        (casts("#\"s\"#as\nString"), .conditionalOperators),
+        (casts("1.5\u{FEFF}as\nDouble"), .conditionalOperators),
+        ("typealias A = Int\nlet x: (A)" + String(repeating: " -> /**/\u{301}func", count: 600), .functionTypes),
+        ("typealias A = Int\nlet x: (A)" + String(repeating: " ->\u{FEFF}\u{301}func", count: 600), .functionTypes),
         ("let x = (" + String(repeating: "if a {}\u{01}, ", count: 600), .prefixKeywords),
         ("if case " + String(repeating: "let \u{01}", count: 600) + "x = a {}", .prefixKeywords),
         ("typealias A = Int\nlet x: (A)" + String(repeating: " -> func\u{FEFF}", count: 600), .functionTypes),

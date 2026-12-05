@@ -212,10 +212,11 @@ extension NestingScanner {
         let end = current == UInt8(ascii: "`") ? rawIdentifierEnd()
             : current == UInt8(ascii: "<") && byte(at: 1) == UInt8(ascii: "#") ? placeholderEnd() : nil
         guard let end else { return (false, nil) }
+        let isAfterBlock = if case .afterBlock = blockLabel { true } else { false }
         scanRawIdentifier(to: end)
-        // A placeholder can stand for a trailing closure, which a label can
-        // follow.
-        if current == UInt8(ascii: "<") { blockLabel = .afterBlock }
+        // A placeholder after a block can be a label's name; anywhere else
+        // it can stand for a trailing closure, which a label can follow.
+        if current == UInt8(ascii: "<"), !isAfterBlock { blockLabel = .afterBlock }
         return (true, nil)
     }
 
@@ -276,8 +277,7 @@ extension NestingScanner {
         let isGluedToName = followsNameCharacter || (end < bytes.count && bytes[end] >= 0x80
             && ([.name, .mark].contains(NonASCIICharacter.read(in: bytes, at: end).kind) || isByteOrderMark(at: end))
             && !bytes[end...].starts(with: [0xE2, 0x80, 0x9C]))
-        let isName = index > 0 && !isOperatorDot
-            && (bytes[index - 1].continuesWord || names.contains(bytes[index - 1])) || isGluedToName
+        let isName = index > 0 && !isOperatorDot && followsNamePrefix || isGluedToName
         // For ending a type, a word is a name after one of those across
         // space and comments too, as in `A. init`.
         let isMemberName = isName || {
@@ -332,6 +332,26 @@ extension NestingScanner {
         case .afterBlock: .name(end: end)
         case .name(let last) where last == index: .name(end: end)
         default: .none
+        }
+    }
+
+    /// Whether the byte before the cursor makes the word at it a name: a
+    /// `.`, `$` or `@`, or a `#` that opens a pound keyword or a macro's
+    /// name. After a digit, a raw identifier's closing `` ` `` or a raw
+    /// string's closing `#`, the lexer starts a token of its own, which can
+    /// be a keyword. In the pass that reads literals as code, where a
+    /// string's quotes can stand before any of those, each makes a name.
+    private var followsNamePrefix: Bool {
+        let previous = bytes[index - 1]
+        guard followsLiterals else { return previous.continuesWord || NestingScan.nameMarks.contains(previous) }
+        switch previous {
+        case UInt8(ascii: "."), UInt8(ascii: "$"), UInt8(ascii: "@"):
+            return true
+        case UInt8(ascii: "#"):
+            let pounds = bytes[..<index].reversed().prefix { $0 == UInt8(ascii: "#") }.count
+            return index == pounds || bytes[index - pounds - 1] != UInt8(ascii: "\"")
+        default:
+            return false
         }
     }
 

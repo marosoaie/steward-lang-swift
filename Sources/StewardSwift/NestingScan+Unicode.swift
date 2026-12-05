@@ -119,17 +119,24 @@ extension NestingScanner {
     var followsNameCharacter: Bool {
         var end = index
         var hasMarks = false
+        var hasMarkAfterByteOrderMark = false
         // Imperative: back over the combining marks, and the byte order
         // marks, which go on a name as marks do, a character at a time.
         while let character = nonASCIICharacter(endingAt: end),
               character.kind == .mark || isByteOrderMark(at: character.start) {
+            hasMarkAfterByteOrderMark = hasMarkAfterByteOrderMark || hasMarks && character.kind != .mark
             hasMarks = hasMarks || character.kind == .mark
             end = character.start
         }
+        // A byte order mark ends any lexeme but a name, and a mark after it
+        // starts one.
+        if hasMarkAfterByteOrderMark { return true }
         guard end > 0 else { return hasMarks }
         guard bytes[end - 1] >= 0x80 else {
-            return end < index && bytes[end - 1].continuesWord
-                || hasMarks && !NestingScan.operatorBytes.contains(bytes[end - 1])
+            let base = bytes[end - 1]
+            let endsComment = base == UInt8(ascii: "/") && end > 1 && bytes[end - 2] == UInt8(ascii: "*")
+            return end < index && base.startsWord
+                || hasMarks && (!NestingScan.operatorBytes.contains(base) || endsComment)
         }
         // Bytes that aren't UTF-8 are trivia.
         guard let base = nonASCIICharacter(endingAt: end) else { return hasMarks }
