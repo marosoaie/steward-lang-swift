@@ -77,6 +77,12 @@ struct NestingScanTests {
             + "}\n",
         "func f() {\n" + String(repeating: "    guard let x = try? g() else { return }\n", count: 600) + "}\n",
         "func f() {\n" + String(repeating: "    switch a { case b: c() default: d() }\n", count: 600) + "}\n",
+        // Placeholders in strings, statements after blocks that don't start
+        // with a word, a variable named like a keyword, and `??`.
+        "enum Q {\n" + String(repeating: "    static let q = \"SELECT a WHERE a = ? AND b = ?\"\n", count: 600) + "}\n",
+        "func f() {\n" + String(repeating: "    if v == nil { fail() }\n    #expect(x)\n", count: 600) + "}\n",
+        "func f() {\n    var copy = self\n" + String(repeating: "    copy.field = 1\n", count: 600) + "}\n",
+        String(repeating: "let x = a ?? b ?? c\nlet y = c ? a: b\n", count: 600),
     ]
 
     /// Shapes nested past their limits through brackets, lines and comments,
@@ -95,6 +101,24 @@ struct NestingScanTests {
             .prefixKeywords
         ),
         ("let x = " + String(repeating: "try\n// c\n", count: 600) + "a", .prefixKeywords),
+        // Spelled as the lexer reads them: a `?` bound to nothing before it,
+        // whatever follows; pattern words beyond `let` and `var`; space the
+        // lexer skips; and a declaration word that is a name.
+        (
+            "let x = " + String(repeating: "a ?", count: 600) + "a" + String(repeating: " :a", count: 600),
+            .conditionalOperators
+        ),
+        ("let x = " + nested("a ?\u{0B}", " : a", depth: 600), .conditionalOperators),
+        ("let x = " + nested("a/**/? ", " : a", depth: 600), .conditionalOperators),
+        ("for " + String(repeating: "inout ", count: 600) + "x in y {}", .prefixKeywords),
+        ("if case " + String(repeating: "borrowing ", count: 600) + "x = y {}", .prefixKeywords),
+        ("if case " + String(repeating: "let\u{0C}", count: 600) + "x = y {}", .prefixKeywords),
+        ("if case " + String(repeating: "let\u{0}", count: 600) + "x = y {}", .prefixKeywords),
+        ("let x = " + String(repeating: "try\u{A0}", count: 600) + "a", .prefixKeywords),
+        ("if case " + String(repeating: "let\u{2028}", count: 600) + "x = y {}", .prefixKeywords),
+        ("if a {}" + String(repeating: "\n\u{A0}else if a {}", count: 600), .prefixKeywords),
+        ("let x: " + String(repeating: "(A) -> A.init -> ", count: 600) + "A", .functionTypes),
+        ("let x: " + String(repeating: "@`var` (A) -> ", count: 600) + "A", .functionTypes),
     ]
 
     static let commentAndStringCases: [String] = [

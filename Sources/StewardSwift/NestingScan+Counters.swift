@@ -34,7 +34,9 @@ extension NestingScan {
     static let markingKeywords: Set<[UInt8]> = Set(["if", "switch", "repeat"].map { Array($0.utf8) })
 
     /// The words a pattern nests in a row.
-    static let patternWords: Set<[UInt8]> = Set(["let", "var"].map { Array($0.utf8) })
+    static let patternWords: Set<[UInt8]> = Set(
+        ["let", "var", "inout", "borrowing", "_borrowing"].map { Array($0.utf8) }
+    )
 
     /// Words that start a declaration, which a type can't hold: one ends
     /// a run of `->`.
@@ -115,7 +117,10 @@ extension NestingScanner {
             advance()
             return (true, nil)
         }
-        if current.isSpace {
+        // Bytes of non-ASCII characters are taken for space: the lexer
+        // reads some, such as a no-break space, as trivia, and an
+        // identifier with others only splits into words that aren't keywords.
+        if current.isSpace || current >= 0x80 {
             return (false, nil)
         }
         let startsComment = current == UInt8(ascii: "/")
@@ -164,13 +169,16 @@ extension NestingScanner {
         // A line that starts with a word after one that can end a statement
         // starts one; in the pass that reads them as code, so does a
         // comment's line.
-        if followsLineEnd, current.startsWord || (!followsLiterals && startsComment), !counts.isMarked {
-            counts.keywords = base.keywords
+        if followsLineEnd, current.startsWord || (!followsLiterals && startsComment) {
+            counts.ternaries = base.ternaries
+            if !counts.isMarked { counts.keywords = base.keywords }
         }
         followsLineEnd = false
         // A block closed, then a line that starts with a word but `else` or
-        // `where`: the statement the block belonged to has ended.
-        if followsBlockLine, current.startsWord, !["else", "where"].contains(where: { matchesWord($0, at: 0) }) {
+        // `where`, or with a macro or an attribute: the statement the block
+        // belonged to has ended.
+        let startsStatement = current.startsWord || current == UInt8(ascii: "#") || current == UInt8(ascii: "@")
+        if followsBlockLine, startsStatement, !["else", "where"].contains(where: { matchesWord($0, at: 0) }) {
             counts.isMarked = false
             counts.keywords = base.keywords
         }
@@ -191,25 +199,40 @@ extension NestingScanner {
     }
 
     /// Whether a line end here can end a statement: the line ends in `)`,
-    /// `]`, a string's closing quote, or a word that wraps nothing. Not
-    /// `}`, after which a labelled trailing closure can start a line.
+    /// `]`, a string's closing quote, a digit, or a word that wraps
+    /// nothing. Not `}`, after which a labelled trailing closure can start
+    /// a line.
     private var endsStatementAtLineEnd: Bool {
         switch lastToken {
-        case .other(let byte): byte == UInt8(ascii: ")") || byte == UInt8(ascii: "]") || byte == UInt8(ascii: "\"")
+        case .other(let byte):
+            byte == UInt8(ascii: ")") || byte == UInt8(ascii: "]") || byte == UInt8(ascii: "\"")
+                || (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(byte)
         case .word(let isCounted): !isCounted
         case nil: false
         }
     }
 
-    /// A `?`: a conditional operator's when it stands between spaces, as
-    /// the parser reads an infix operator; otherwise optional chaining, an
-    /// optional type, or `try?`.
+    /// A `?`: a conditional operator's when it isn't bound to what comes
+    /// before it, as the lexer reads one, whatever follows; otherwise
+    /// optional chaining, an optional type, or `try?`. The `??` operator
+    /// isn't one.
     private mutating func scanQuestionMark() -> NestingScan.Shape? {
-        let isOperator = (index == 0 || bytes[index - 1].isSpace) && (byte(at: 1)?.isSpace ?? true)
+        let isOperator = !isLeftBound && byte(at: 1) != UInt8(ascii: "?")
         advance()
         guard isOperator else { return nil }
         counts.ternaries += 1
         return counts.ternaries > NestingScan.ternaryDepth ? .conditionalOperators : nil
+    }
+
+    /// Whether the token at the cursor is bound to what comes before it, as
+    /// the lexer reads an operator: not after space, `(`, `[`, `{`, `,`,
+    /// `;`, `:`, a comment's end, or a non-ASCII character, or at the start.
+    private var isLeftBound: Bool {
+        guard index > 0 else { return false }
+        let previous = bytes[index - 1]
+        let unbinding = "([{,;:".utf8.contains(previous) || previous.isSpace || previous >= 0x80
+            || (previous == UInt8(ascii: "/") && index > 1 && bytes[index - 2] == UInt8(ascii: "*"))
+        return !unbinding
     }
 
     /// A word. A keyword that wraps what follows adds to the keywords,
@@ -222,7 +245,7 @@ extension NestingScanner {
         let isName = index > 0 && (bytes[index - 1].continuesWord || names.contains(bytes[index - 1]))
         let word = Array(bytes[index...].prefix { $0.continuesWord })
         advance(by: word.count)
-        if NestingScan.declarationWords.contains(word) {
+        if !isName, NestingScan.declarationWords.contains(word) {
             counts.functionTypes = base.functionTypes
         }
         counts.patternWords = !isName && NestingScan.patternWords.contains(word)
@@ -245,11 +268,12 @@ extension NestingScanner {
 }
 
 extension UInt8 {
-    /// Whether a word can start with this byte: a letter, `_`, or a byte
-    /// of a non-ASCII character, which Swift's identifiers allow.
+    /// Whether a word can start with this byte: an ASCII letter or `_`. A
+    /// non-ASCII character is taken for space, so no keyword hides behind
+    /// one.
     fileprivate var startsWord: Bool {
         (UInt8(ascii: "a")...UInt8(ascii: "z")).contains(self) || (UInt8(ascii: "A")...UInt8(ascii: "Z")).contains(self)
-            || self == UInt8(ascii: "_") || self >= 0x80
+            || self == UInt8(ascii: "_")
     }
 
     /// Whether a word goes on through this byte.
@@ -257,8 +281,9 @@ extension UInt8 {
         startsWord || (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(self)
     }
 
+    /// Whether the lexer reads this byte as whitespace: a space, a tab, a
+    /// line break, a vertical tab, a form feed or NUL.
     fileprivate var isSpace: Bool {
-        self == UInt8(ascii: " ") || self == UInt8(ascii: "\t") || self == UInt8(ascii: "\n")
-            || self == UInt8(ascii: "\r")
+        [0x20, 0x09, 0x0A, 0x0D, 0x0B, 0x0C, 0x00].contains(self)
     }
 }
