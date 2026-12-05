@@ -524,18 +524,27 @@ hiding a file:
   the same `#if`, calls `compiler`, `swift` or `_compiler_version`, the
   rule checks the rest of the file, with the block's code left out and
   every line where it was, and reports the block as a skip at its line.
-  Any other error skips the file: one on a directive's own line, one in
-  an `#if` in a postfix chain, in a declaration's attributes or in a
-  `switch`, and, with swift-syntax 602, an unclosed `{` before an
-  `#else`. A skip fails the check, so a pull request can't pass by
-  keeping code from a rule. A Dangerfile whose files hold such blocks
-  in a shape the rule doesn't read past, or that runs a swift-syntax
-  older than the Swift it reads, can set `reportingSkipsAs: .warning`,
-  and then a skip no longer fails a pull request.
+  Any other error skips the file: a version block whose code holds a
+  directive the parser doesn't read as one, a `#if`, `#elseif`, `#else`
+  or `#endif` anywhere on a line, in a comment or a string too, or a
+  string or regex literal the parser couldn't read, or a lexeme the
+  lexer couldn't, one on a directive's own line, one in an `#if` in a postfix chain, in a
+  declaration's attributes or in a `switch`, and, with swift-syntax 602,
+  an unclosed `{` before an `#else`. A skip fails the check, so a pull
+  request can't pass by keeping code from a rule. A Dangerfile whose
+  files hold such blocks in a shape the rule doesn't read past, or that
+  runs a swift-syntax older than the Swift it reads, can set
+  `reportingSkipsAs: .warning`, and then a skip no longer fails a pull
+  request.
 - **A file it refuses** is a failure, whatever the skip kind: source
-  nested deeper than the parser reads safely, or a read that runs out of
-  time. A pull request's author writes the source, so the parse is
-  guarded, and a refused file would otherwise hide from every rule:
+  nested deeper than the parser reads safely, a `/…/` literal whose
+  line, from the literal on, holds `/*`, `"""` or a `#/` that ends it,
+  or that is inside a multi-line string's interpolation (a `#/…/#` one
+  too, in an interpolation), a version block with syntax errors and a
+  line in it that holds a `/` with no space or tab after it and, after
+  that, one of those, or a read that runs out of time. A pull request's
+  author writes the source, so the parse is guarded, and a refused file
+  would otherwise hide from every rule:
   > Rule “Async loaders” couldn't read `Sources/Feed/Matrix.swift`. Line 1 nests `[` too deeply, or too often, for the Swift parser to read in bounded time. Split the nested arrays into named constants.
 
 Before each file, a rule logs `Async loaders: checking Sources/Feed/FeedLoader.swift`,

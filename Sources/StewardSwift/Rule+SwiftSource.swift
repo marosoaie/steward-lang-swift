@@ -207,6 +207,19 @@ struct SwiftSourceReading: Sendable {
             // the file read again, with every line where it was.
             let lines = file.sourceLines
             guard let clauses = VersionClauses.holdingEveryError(in: file.syntax, lines: lines) else { return .damaged }
+            // What a compiler reads as a `/…/` literal there could end the
+            // block elsewhere than the parser does.
+            let tokens = Array(file.syntax.tokens(viewMode: .sourceAccurate))
+            if let line = RegexLines.firstOpenerAfterSlash(in: clauses, tokens: tokens, source: source, lines: lines) {
+                return .refused(.regexFollowedAcrossLines(line: line))
+            }
+            // A block whose directives the parser read past, in text it ran
+            // on, ends elsewhere for a compiler skipping it, and so may one
+            // with a literal the parser couldn't read, or a lexeme the
+            // lexer couldn't: such a compiler finds where a string or a
+            // regex ends by a scan of its own.
+            guard VersionClauses.directivesAreOwn(clauses, in: file.syntax, source: source),
+                  !VersionClauses.holdsBrokenLiteral(tokens) else { return .damaged }
             switch parse(VersionClauses.blanking(clauses, in: source), changed.path) {
             case .failure(let refusal):
                 // A refusal fails the rule, whichever reading it comes from.
