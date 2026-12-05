@@ -120,14 +120,15 @@ struct NestingScanner {
     var followsBlockLine = false
     /// What came after the last `}`, for a trailing closure's label.
     var blockLabel = BlockLabel.none
-    /// Whether a `{` that took a pending mark, and could be a trailing
-    /// closure, closed last.
+    /// Whether a `{` that took a pending mark, maybe a closure's, closed last.
     var closedMayBeTrailingClosure = false
     /// Whether a line end can end a statement, as judged before a `//`
     /// comment that the pass reading comments as code is in.
     var lineCommentEndsStatement: Bool?
     /// Where a search for a curly-quoted string's end last found none.
     var unclosedCurlyQuotesEnd = 0
+    /// Where the last number read ended in a fraction with no exponent.
+    var fractionEnd = -1
 
     init(bytes: [UInt8], followsLiterals: Bool) {
         self.bytes = bytes

@@ -271,8 +271,7 @@ extension NestingScanner {
     private mutating func scanWord() -> NestingScan.Shape? {
         let names = NestingScan.nameMarks
         // A `.` that ends a longer operator, as in `a...if`, names nothing.
-        let isOperatorDot = index > 1 && bytes[index - 1] == UInt8(ascii: ".")
-            && NestingScan.operatorBytes.contains(bytes[index - 2])
+        let isOperatorDot = index > 1 && bytes[index - 1] == UInt8(ascii: ".") && !isLonePeriod(at: index - 1)
         let word = Array(bytes[index...].prefix { $0.continuesWord })
         // A word glued to a name's character that isn't ASCII, before it
         // or after it, is part of that name, as the lexer reads it; an

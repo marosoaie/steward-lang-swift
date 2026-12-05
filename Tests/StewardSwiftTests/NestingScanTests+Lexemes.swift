@@ -51,6 +51,13 @@ extension NestingScanTests {
         (casts("1.5\u{FEFF}as\nDouble"), .conditionalOperators),
         (casts("1.5_as\nDouble"), .conditionalOperators),
         (casts("1.5_\u{FEFF}as\nDouble"), .conditionalOperators),
+        // A `.` that ends a longer operator is no member's, before a
+        // number or a word; and an integer's part can end in `_`.
+        (casts("0...1.5as\nDouble"), .conditionalOperators),
+        (casts("0.\u{D7}.1.5as\nDouble"), .conditionalOperators),
+        (casts("1_.5\u{FEFF}as\nDouble"), .conditionalOperators),
+        ("let a = true\nlet v = " + String(repeating: ".\u{D7}.if ", count: 600) + "a", .prefixKeywords),
+        ("let a = true\nlet v = " + String(repeating: ".\u{301}.if ", count: 600) + "a", .prefixKeywords),
         // A name or an integer takes a word glued to it, across a byte
         // order mark too.
         (arrows(" -> x1\u{FEFF}func"), .functionTypes),

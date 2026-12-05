@@ -135,7 +135,7 @@ extension NestingScanner {
         guard bytes[end - 1] >= 0x80 else {
             let base = bytes[end - 1]
             let endsComment = base == UInt8(ascii: "/") && end > 1 && bytes[end - 2] == UInt8(ascii: "*")
-            return end < index && (base.startsWord || base.isDigit) && !isNumberFraction(endingAt: end)
+            return end < index && (base.startsWord || base.isDigit) && end != fractionEnd
                 || hasMarks && (!NestingScan.operatorBytes.contains(base) || endsComment)
         }
         // Bytes that aren't UTF-8 are trivia.
