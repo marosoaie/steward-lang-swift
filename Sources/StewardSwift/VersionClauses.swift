@@ -119,6 +119,15 @@ enum VersionClauses {
         }
     }
 
+    /// Whether a string literal among `tokens`, a tree's, has an error, in
+    /// its text or in an interpolation.
+    static func holdsBrokenString(_ tokens: [TokenSyntax]) -> Bool {
+        tokens.contains { token in
+            [.stringQuote, .multilineStringQuote, .singleQuote].contains(token.tokenKind)
+                && token.parent?.as(StringLiteralExprSyntax.self)?.hasError == true
+        }
+    }
+
     /// `source` with the code of `blocks` blanked: each of its bytes but a
     /// line feed becomes a space, so every line keeps its number, every
     /// other byte its offset, and the clauses are empty. The trivia around

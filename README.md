@@ -526,7 +526,8 @@ hiding a file:
   every line where it was, and reports the block as a skip at its line.
   Any other error skips the file: a version block whose code holds a
   directive the parser doesn't read as one, a `#if`, `#elseif`, `#else`
-  or `#endif` anywhere on a line, in a comment or a string too, one on a
+  or `#endif` anywhere on a line, in a comment or a string too, or a
+  string with an error, in its text or an interpolation, one on a
   directive's own line, one in an `#if` in a postfix chain, in a
   declaration's attributes or in a `switch`, and, with swift-syntax 602,
   an unclosed `{` before an `#else`. A skip fails the check, so a pull
