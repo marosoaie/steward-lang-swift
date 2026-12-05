@@ -43,11 +43,19 @@ extension SwiftSourceRuleTests {
             + "#if compiler(>=6.0)\nfunc g() -> Any { return/#endif/ }\n#endif\n"
         let context = try Self.created(["Sources/Never.swift": source])
         let rule = Rule.swiftSource("Functions", reportingSkipsAs: kind, Self.everyFunction)
+        let found = try await rule.evaluate(context)
+        #if canImport(SwiftSyntax603)
         let refusal = SwiftFile.Refusal.regexFollowedAcrossLines(line: 3)
-        #expect(try await rule.evaluate(context) == [
+        #expect(found == [
             .failure("Rule “Functions” couldn't read `Sources/Never.swift`. \(refusal)",
                      at: Location(path: "Sources/Never.swift")),
         ])
+        #else
+        // swift-syntax 602 doesn't read past such a block: the file is
+        // skipped whole.
+        #expect(found.map(\.kind) == [kind])
+        #expect(found.first?.text.contains("skipped `Sources/Never.swift`, with syntax errors") == true)
+        #endif
     }
 
     @Test("a version block whose comments or strings hold `/*`, `\"\"\"` or a directive is read past", arguments: [
