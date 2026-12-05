@@ -311,3 +311,52 @@ struct NestingScanTests {
         #expect(elapsed < .seconds(30), "250 KB of \(unit.debugDescription) took \(elapsed)")
     }
 }
+
+/// Shapes spelled as the lexer splits and joins its tokens.
+extension NestingScanTests {
+    /// A `? :` with a trailing closure's label before each `:` but the
+    /// last, `label`, and `after` it, nested past the limit.
+    static func labelled(_ label: String, after: String = "") -> String {
+        "let x = a" + String(repeating: " ? f {}\(label): {}\(after)", count: 600) + " ? a"
+            + String(repeating: " : a", count: 601)
+    }
+
+    static let lexemeCases: [(String, NestingScan.Shape)] = [
+        // A label is one name, however the lexer spells it.
+        (labelled(" else"), .conditionalOperators),
+        (labelled(" $a"), .conditionalOperators),
+        (labelled(" $0"), .conditionalOperators),
+        (labelled("\u{301}"), .conditionalOperators),
+        // The pass that reads comments as code takes `é` for space, and a
+        // comment's `;` ends its statements.
+        (labelled(" a\u{E9}", after: " /*;*/"), .conditionalOperators),
+        (labelled(" \u{E9}a", after: " /*;*/"), .conditionalOperators),
+        // A lone `=` or `->` is never a postfix operator, and a `!` or `?`
+        // bound to what's before it is a token of its own, as are marks on
+        // a name.
+        ("f(" + String(repeating: "if a= {\n}, ", count: 600), .prefixKeywords),
+        ("f(" + String(repeating: "if a!= {\n}, ", count: 600), .prefixKeywords),
+        ("f(" + String(repeating: "if a?= {\n}, ", count: 600), .prefixKeywords),
+        ("f(" + String(repeating: "if a-> {\n}, ", count: 600), .prefixKeywords),
+        ("f(" + String(repeating: "if a!-> {\n}, ", count: 600), .prefixKeywords),
+        ("f(" + String(repeating: "if a\u{301}= {\n}, ", count: 600), .prefixKeywords),
+        // A curly-quoted string ends where the lexer gives up on it: at a
+        // tab or another control character, or an escape it doesn't know.
+        ("let x = \u{201C}\t" + String(repeating: "try /*;*/ ", count: 600) + "a \u{201D}", .prefixKeywords),
+        ("let x = \u{201C}\u{1}" + String(repeating: "try /*;*/ ", count: 600) + "a \u{201D}", .prefixKeywords),
+        ("let x = \u{201C}\\q" + String(repeating: "try /*;*/ ", count: 600) + "a \u{201D}", .prefixKeywords),
+        ("let x = \u{201C}\\u{D800}" + String(repeating: "try /*;*/ ", count: 600) + "a \u{201D}", .prefixKeywords),
+    ]
+
+    @Test("shapes spelled as the lexer splits and joins its tokens are counted", arguments: lexemeCases)
+    func lexemes(source: String, shape: NestingScan.Shape) {
+        #expect(NestingScan.firstExcess(in: source)?.shape == shape)
+    }
+
+    @Test("postfix operators before blocks, and trailing closures' labels, in short statements, pass")
+    func honestLexemes() {
+        let source = "func f() {\n"
+            + String(repeating: "    if a.b! { g() }\n    if c?.d == e { g() }\n    h { } x: { }\n", count: 600) + "}\n"
+        #expect(NestingScan.firstExcess(in: source) == nil)
+    }
+}

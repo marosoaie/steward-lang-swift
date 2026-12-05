@@ -118,9 +118,8 @@ struct NestingScanner {
     /// come since, with only space and comments.
     var followsBlock = false
     var followsBlockLine = false
-    /// Whether the last word came right after a `}`, as a trailing
-    /// closure's label does.
-    var wordFollowsBlock = false
+    /// What came after the last `}`, for a trailing closure's label.
+    var blockLabel = BlockLabel.none
     /// Whether a `{` that took a pending mark, and could be a trailing
     /// closure, closed last.
     var closedMayBeTrailingClosure = false

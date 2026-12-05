@@ -123,11 +123,12 @@ extension NestingScanner {
         counts.patternWords = base.patternWords
         tokenBefore = lastToken
         lastToken = .other(current)
+        let isLabel = takeForLabel(current)
         switch current {
         case UInt8(ascii: "?"):
             return (true, scanQuestionMark())
         case UInt8(ascii: ":"), UInt8(ascii: ","):
-            scanColonOrComma(current)
+            scanColonOrComma(current, isLabel: isLabel)
             return (true, nil)
         case UInt8(ascii: "-") where byte(at: 1) == UInt8(ascii: ">"):
             advance(by: 2)
@@ -161,12 +162,13 @@ extension NestingScanner {
         return !unbinding
     }
 
-    /// A `:`, which takes back a `? :` but for a label's after a block, as
-    /// a trailing closure's; or a `,`, which ends an element of a list and
-    /// what nests in it, but not in a condition or generic arguments.
-    private mutating func scanColonOrComma(_ current: UInt8) {
+    /// A `:`, which takes back a `? :` but for a label's, `isLabel`, after
+    /// a block, as a trailing closure's; or a `,`, which ends an element of
+    /// a list and what nests in it, but not in a condition or generic
+    /// arguments.
+    private mutating func scanColonOrComma(_ current: UInt8, isLabel: Bool) {
         if current == UInt8(ascii: ":") {
-            if case .word = tokenBefore, wordFollowsBlock {} else {
+            if !isLabel {
                 counts.ternaries = Swift.max(base.ternaries, counts.ternaries - 1)
             }
         } else if base.listsElements, counts.pendingMarks == 0, angleBrackets == 0 {
@@ -244,9 +246,7 @@ extension NestingScanner {
 
     /// A raw identifier, up to `end`: one name, whatever it holds.
     mutating func scanRawIdentifier(to end: Int) {
-        wordFollowsBlock = {
-            if case .other(let byte)? = lastToken { byte == UInt8(ascii: "}") } else { false }
-        }()
+        takeNamePiece(to: end)
         counts.patternWords = base.patternWords
         lastToken = .word(holdsOpen: false, endsOperand: true)
         advance(by: end - index)
@@ -277,9 +277,7 @@ extension NestingScanner {
         let isMemberName = isName || {
             if case .other(let byte)? = lastToken { names.contains(byte) } else { false }
         }()
-        wordFollowsBlock = {
-            if case .other(let byte)? = lastToken { byte == UInt8(ascii: "}") } else { false }
-        }()
+        takeNamePiece(to: end)
         advance(by: word.count)
         if !isMemberName, NestingScan.declarationWords.contains(word) {
             counts.functionTypes = base.functionTypes
@@ -306,6 +304,42 @@ extension NestingScanner {
         lastToken = .word(holdsOpen: true, endsOperand: NestingScan.markingKeywords.contains(word))
         counts.keywords += 1
         return counts.keywords > NestingScan.prefixKeywordDepth ? .prefixKeywords : nil
+    }
+}
+
+/// What the scan has read since a block's `}`, for a trailing closure's
+/// label: one name, its pieces glued, which a `:` then follows.
+enum BlockLabel {
+    case none
+    /// A `}`, with only space and comments since.
+    case afterBlock
+    /// A `}`, then one name, which ends at `end`.
+    case name(end: Int)
+}
+
+extension NestingScanner {
+    /// A piece of a name, from the cursor to `end`: a word, a `$`, a digit,
+    /// a raw identifier or a character that isn't ASCII. After a `}`, or
+    /// glued to a label's piece before it, it's a label's.
+    mutating func takeNamePiece(to end: Int) {
+        blockLabel = switch blockLabel {
+        case .afterBlock: .name(end: end)
+        case .name(let last) where last == index: .name(end: end)
+        default: .none
+        }
+    }
+
+    /// Whether a label's name came just before `current`, a token that
+    /// starts no word; and what it leaves: a `$` or a digit is a name's
+    /// piece, a `}` closes a block, and anything else ends a label.
+    mutating func takeForLabel(_ current: UInt8) -> Bool {
+        let isLabel = if case .name = blockLabel { true } else { false }
+        if current == UInt8(ascii: "$") || current.isDigit {
+            takeNamePiece(to: index + 1)
+        } else {
+            blockLabel = current == UInt8(ascii: "}") ? .afterBlock : .none
+        }
+        return isLabel
     }
 }
 

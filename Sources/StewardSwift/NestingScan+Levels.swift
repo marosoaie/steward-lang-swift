@@ -74,7 +74,18 @@ extension NestingScanner {
             pair == (UInt8(ascii: "*"), UInt8(ascii: "/"))
         }
         let before = bytes[start - 1]
-        return !holdsCommentEnd && !before.isSpace && before < 0x80 && !"([{,;:".utf8.contains(before)
+        guard !holdsCommentEnd, !before.isSpace, before < 0x80, !"([{,;:".utf8.contains(before) else { return false }
+        // As the lexer splits the run: marks after a name are the name's,
+        // and each `!` or `?` bound to what's before it is a token of its
+        // own. What's left is a postfix operator, but for `=` and `->`.
+        var first = start
+        // Imperative: past the marks on the name, a character at a time.
+        while before.continuesWord, first < end, bytes[first] >= 0x80,
+              NonASCIICharacter.read(in: bytes, at: first).kind == .mark {
+            first += NonASCIICharacter.read(in: bytes, at: first).length
+        }
+        let rest = bytes[first..<end].drop { $0 == UInt8(ascii: "!") || $0 == UInt8(ascii: "?") }
+        return !rest.elementsEqual("=".utf8) && !rest.elementsEqual("->".utf8)
     }
 
     /// Whether a token follows `position` on its line: not a line end or a
