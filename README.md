@@ -540,11 +540,13 @@ hiding a file:
   nested deeper than the parser reads safely, a `/…/` literal whose
   line, from the literal on, holds `/*`, `"""` or a `#/` that ends it,
   or that is inside a multi-line string's interpolation (a `#/…/#` one
-  too, in an interpolation), a version block with syntax errors and a
-  line in it that holds a `/` with no space or tab after it and, after
-  that, one of those, or a read that runs out of time. A pull request's
-  author writes the source, so the parse is guarded, and a refused file
-  would otherwise hide from every rule:
+  too, in an interpolation), a raw identifier in a string's
+  interpolation that holds a parenthesis, a quote or a backslash, a
+  version block with syntax errors and a line in it that holds a `/`
+  with no space or tab after it and, after that, one of those, or a read
+  that runs out of time. A pull request's author writes the source, so
+  the parse is guarded, and a refused file would otherwise hide from
+  every rule:
   > Rule “Async loaders” couldn't read `Sources/Feed/Matrix.swift`. Line 1 nests `[` too deeply, or too often, for the Swift parser to read in bounded time. Split the nested arrays into named constants.
 
 Before each file, a rule logs `Async loaders: checking Sources/Feed/FeedLoader.swift`,

@@ -132,6 +132,9 @@ public struct SwiftFile: Sendable {
         if let line = RegexLines.firstFollowedAcrossLines(in: nodes, source: source, lines: lines) {
             return .failure(.regexFollowedAcrossLines(line: line))
         }
+        if let line = InterpolatedRawIdentifiers.firstReadAsCode(in: nodes, lines: lines) {
+            return .failure(.rawIdentifierReadAsCode(line: line))
+        }
         return .success(SwiftFile(tree: tree, nodes: nodes, lines: lines, path: path))
     }
 

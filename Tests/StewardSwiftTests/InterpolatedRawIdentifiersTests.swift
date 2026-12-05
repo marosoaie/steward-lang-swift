@@ -1,0 +1,49 @@
+@testable import StewardSwift
+import Testing
+
+/// A source with a raw identifier in a string's interpolation that a
+/// compiler reads as code is refused.
+@Suite("Interpolated raw identifiers")
+struct InterpolatedRawIdentifiersTests {
+    /// Sources refused, with the line of the raw identifier.
+    static let refused: [(String, Int)] = [
+        ("#if compiler(>=99)\nlet s = \"\\(`a(b`)\" /*\n#endif\nclass Later {}\n"
+            + "#if compiler(>=99)\n// */\n#endif\n", 2),
+        ("#if compiler(>=99)\nlet s = \"\\(`a'b`)\" /*\n#endif\nclass Later {}\n"
+            + "#if compiler(>=99)\n// */\n#endif\n", 2),
+        ("let a = 1\nlet s = \"x \\(`a)b`) y\"\n", 2),
+        ("let s = \"\"\"\n\\(`a\"b`)\n\"\"\"\n", 2),
+        ("let s = \"\\(f(\"\\(`a\\\\b`)\"))\"\n", 1),
+    ]
+
+    @Test("a raw identifier in a string's interpolation holding what a compiler reads as code is refused",
+          arguments: refused)
+    func refusesReadAsCode(source: String, line: Int) {
+        #expect(throws: SwiftFile.Refusal.rawIdentifierReadAsCode(line: line)) {
+            try SwiftFile(source: source, path: "A.swift")
+        }
+    }
+
+    /// Sources read: raw identifiers in interpolations that hold none of
+    /// those, and ones that hold them outside an interpolation.
+    static let read: [String] = [
+        "let `a b` = 1\nlet s = \"\\(`a b`)\"\n",
+        "let s = \"\\(`if`)\"\n",
+        "func `a(b`() {}\nlet t = `a(b`\n",
+        "let s = \"`a(b`\"\n",
+    ]
+
+    @Test("raw identifiers a compiler reads as the parser does are read", arguments: read)
+    func readsOthers(source: String) throws {
+        _ = try SwiftFile(source: source, path: "A.swift")
+    }
+
+    @Test("the refusal says where, and what to change")
+    func description() {
+        #expect("\(SwiftFile.Refusal.rawIdentifierReadAsCode(line: 4))" == """
+            Line 4 has a raw identifier in a string's interpolation that holds a parenthesis, a quote or a \
+            backslash, which a compiler finding the interpolation's end reads as code, so the lines after it \
+            can't be read reliably. Rename it, or move it out of the string.
+            """)
+    }
+}

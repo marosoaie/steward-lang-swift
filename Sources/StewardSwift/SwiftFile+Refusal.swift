@@ -61,6 +61,10 @@ extension SwiftFile {
         /// don't nest, or opens a string, comment or literal that the rest
         /// of its line can close.
         case regexFollowedAcrossLines(line: Int)
+        /// A raw identifier at `line`, in a string's interpolation, holds
+        /// a parenthesis, a quote or a backslash, which a compiler that
+        /// finds the interpolation's end by its own scan reads as code.
+        case rawIdentifierReadAsCode(line: Int)
 
         /// What happened, and what an author can change.
         public var description: String {
@@ -103,6 +107,12 @@ extension SwiftFile {
                 rest of its line can close; or one inside a multi-line string's interpolation; so the lines after \
                 it can't be read reliably. Put the comment, literal, directive or `/…/` on a line of its own, or \
                 the regex literal outside the string.
+                """
+            case .rawIdentifierReadAsCode(let line):
+                """
+                Line \(line) has a raw identifier in a string's interpolation that holds a parenthesis, a quote or a \
+                backslash, which a compiler finding the interpolation's end reads as code, so the lines after it \
+                can't be read reliably. Rename it, or move it out of the string.
                 """
             }
         }
