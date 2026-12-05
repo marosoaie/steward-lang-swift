@@ -4,8 +4,8 @@ import SwiftSyntax
 /// code: it finds an interpolation's end by a scan that counts
 /// parentheses, reads quotes and comments, and knows no raw identifier.
 ///
-/// Each name is judged on its own, and one that starts a comment or a raw
-/// string is refused even where that closes within it. A name is read as
+/// Each name is judged on its own, and one that starts a comment, or a raw
+/// or multi-line string, is refused even where that closes within it. A name is read as
 /// the scan reads it from code. A regex literal before it in the
 /// interpolation can leave the scan inside a quote; where that could run
 /// past the literal's line, the regex-line check (`RegexLines`) refuses
@@ -34,7 +34,7 @@ enum InterpolatedRawIdentifiers {
     /// found it: every parenthesis it opens closed and none closed that it
     /// didn't open, every `"` or `'` closed by its like, no escape, and
     /// nothing begun outside a quote that this check doesn't follow.
-    static func isLeftAsFound(_ name: String) -> Bool {
+    private static func isLeftAsFound(_ name: String) -> Bool {
         let text = Array(name.utf8.dropFirst().dropLast())
         guard !text.contains(UInt8(ascii: "\\")) else { return false }
         var depth = 0

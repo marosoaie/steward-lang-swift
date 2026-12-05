@@ -82,8 +82,8 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   starts a comment or a raw or multi-line string, or holds a backslash,
   can end the string, and what follows, elsewhere for a compiler than
   for the parser. Such a source is refused, each name judged on its own,
-  even where a comment or a raw string closes within it; one whose
-  parentheses and quotes pair up is read.
+  even where a comment, or a raw or multi-line string, closes within it;
+  one whose parentheses and quotes pair up is read.
 - **It reads source that isn't valid Swift.** Truncated, mutated or
   damaged source is parsed with the parser's repairs, and
   `syntax.hasError` says so. That isn't a refusal.

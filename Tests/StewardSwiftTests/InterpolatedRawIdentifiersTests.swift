@@ -34,6 +34,8 @@ struct InterpolatedRawIdentifiersTests {
         ("let s = \"\\(f(\"\\(x)\"), `a(b`)\"\n", 1),
         ("let s = \"\\(`a(b` + `c)d`)\"\n", 1),
         ("let s = \"\"\"\n\\(`a(b)` +\n`c(d`)\n\"\"\"\n", 3),
+        // A `)` that closes a parenthesis opened before the name.
+        ("let s = \"\\(f(`a)b`))\"\n", 1),
     ]
 
     @Test("a raw identifier in a string's interpolation holding what a compiler reads as code is refused",
@@ -66,6 +68,14 @@ struct InterpolatedRawIdentifiersTests {
         "func f(_ a: Bool) -> String {\n    \"\\(a ? \"`foo(` opens\" : \"none\")\"\n}\n",
         "let s = \"use \\(x > 0 ? \"`)` closes\" : \"`\\\"` quote\")\"\n",
         "let s = \"\"\"\n  \\(flag ? \"`foo(` opens\" : \"none\")\n  \"\"\"\n",
+        // What a quote in a name hides: a parenthesis, the other quote, a
+        // comment's start, and a `#` before its close.
+        "let s = \"\\(`(\")\")`)\"\n",
+        "let s = \"\\(`'('`)\"\n",
+        "let s = \"\\(`\"it's\"`)\"\n",
+        "let s = \"\\(`\"//\"`)\"\n",
+        "let s = \"\\(`\"/*\"`)\"\n",
+        "let s = \"\\(`\"a#\"`)\"\n",
         // A name after an extended regex literal in a single-line
         // string, whose interpolation a compiler's scan ends by the
         // line's end.
