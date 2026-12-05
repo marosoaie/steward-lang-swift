@@ -34,6 +34,39 @@ extension SwiftSourceRuleTests {
         ])
     }
 
+    @Test(
+        "a version block with a directive after a / the parser reads as an operator isn't read past",
+        arguments: [Finding.Kind.warning, .failure]
+    )
+    func regexDirectiveInVersionBlock(kind: Finding.Kind) async throws {
+        let source = "#if compiler(>=6.0)\nfunc f() -> Any {\n  return/#if x/\n}\n#endif\npublic class Loose {}\n"
+            + "#if compiler(>=6.0)\nfunc g() -> Any { return/#endif/ }\n#endif\n"
+        let context = try Self.created(["Sources/Never.swift": source])
+        let rule = Rule.swiftSource("Functions", reportingSkipsAs: kind, Self.everyFunction)
+        let refusal = SwiftFile.Refusal.regexFollowedAcrossLines(line: 3)
+        #expect(try await rule.evaluate(context) == [
+            .failure("Rule “Functions” couldn't read `Sources/Never.swift`. \(refusal)",
+                     at: Location(path: "Sources/Never.swift")),
+        ])
+    }
+
+    @Test("a version block whose comments or strings hold `/*`, `\"\"\"` or a directive is read past", arguments: [
+        "#if compiler(>=99)\n/// Doc.\nfunc f() {\n    /* note */\n    let x = ~~~ new syntax 1 2\n}\n#endif\n"
+            + "class Kept {}\n",
+        "#if compiler(>=99)\nfunc f() {\n    let x = ~~~ new syntax 1 2\n}\n// See https://a/ for \"\"\" strings\n"
+            + "func g() {}\n#endif\nclass Kept {}\n",
+        "#if compiler(>=99)\nfunc f() {\n    let x = ~~~ new syntax 1 2 // or #if x\n}\n#endif\nclass Kept {}\n",
+        "#if compiler(>=99)\nfunc f() {\n    let x = ~~~ new syntax 1 2\n    let s = \"a/b /* c\"\n}\n#endif\n"
+            + "class Kept {}\n",
+    ])
+    func commentsInVersionBlock(source: String) throws {
+        let file = try SwiftFile(source: source, path: "A.swift")
+        let lines = file.sourceLines
+        let blocks = try #require(VersionClauses.holdingEveryError(in: file.syntax, lines: lines))
+        let tokens = Array(file.syntax.tokens(viewMode: .sourceAccurate))
+        #expect(RegexLines.firstOpenerAfterSlash(in: blocks, tokens: tokens, source: source, lines: lines) == nil)
+    }
+
     @Test("a /…/ the parser leaves unplaced in a version block is refused, not read past, whatever the skip kind")
     func unplacedRegexInVersionBlock() async throws {
         let source = "#if compiler(>=99)\nfunc f(/a\"/) /* \"\n#endif\npublic class Loose {}\n"

@@ -98,10 +98,10 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   the block's code left out, and the block is a skip of its own, at its
   line. The parser and the compiler can read such a block differently,
   so the compiler may build code the rule left out: the skip is the
-  notice. A block with a line that holds a `/` and, after it, `/*`,
-  `"""` or a `#/` that ends the line isn't read past but refused: a
-  compiler may read a `/…/` literal from that `/`, and end the block
-  elsewhere than the parser does. Other errors skip the file, among them one on a
+  notice. A block with an operator holding a `/` that has, after it on
+  its line, `/*`, `"""`, a `#/` that ends the line or a directive isn't
+  read past but refused: a compiler may read a `/…/` literal from that
+  `/`, and end the block elsewhere than the parser does. Other errors skip the file, among them one on a
   directive's line, one in an `#if` in a postfix chain, in a
   declaration's attributes or in a `switch`, and, with swift-syntax 602,
   an unclosed `{` before an `#else`. A symbolic link, a submodule and a

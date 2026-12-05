@@ -209,7 +209,8 @@ struct SwiftSourceReading: Sendable {
             guard let clauses = VersionClauses.holdingEveryError(in: file.syntax, lines: lines) else { return .damaged }
             // What a compiler reads as a `/…/` literal there could end the
             // block elsewhere than the parser does.
-            if let line = RegexLines.firstOpenerAfterSlash(in: clauses, source: source, lines: lines) {
+            let tokens = Array(file.syntax.tokens(viewMode: .sourceAccurate))
+            if let line = RegexLines.firstOpenerAfterSlash(in: clauses, tokens: tokens, source: source, lines: lines) {
                 return .refused(.regexFollowedAcrossLines(line: line))
             }
             switch parse(VersionClauses.blanking(clauses, in: source), changed.path) {

@@ -129,32 +129,50 @@ enum RegexLines {
         return refused.map { lines.line(of: $0) }.min()
     }
 
-    /// The line of the first line of `blocks`, code a reading leaves out,
-    /// that holds a `/` and, from its first one on, `/*`, `"""` or a `#/`
-    /// that ends it; nil when there's none. A compiler can read a `/…/`
-    /// literal from that `/` where the parser reads none, so the parser's
-    /// comment or literal can run past the block, which the two then end
-    /// in different places. Each byte is read once.
-    static func firstOpenerAfterSlash(in blocks: [VersionClauses.Block], source: String, lines: SourceLines) -> Int? {
+    /// The line of the first operator in `blocks`, code a reading leaves
+    /// out, that holds a `/` with `/*`, `"""`, a `#/` that ends the line or a
+    /// directive after it on its line; nil when there's none. `tokens` are
+    /// the tree's, in source order. A compiler can read a `/…/` literal from
+    /// such a `/` where the parser reads an operator, and then end the block
+    /// in another place than the parser does. A `/` in a comment or a
+    /// string starts no literal, so it isn't one. Each line is scanned once.
+    static func firstOpenerAfterSlash(
+        in blocks: [VersionClauses.Block],
+        tokens: [TokenSyntax],
+        source: String,
+        lines: SourceLines
+    ) -> Int? {
+        guard !blocks.isEmpty else { return nil }
         let bytes = Array(source.utf8)
-        return blocks.lazy.compactMap { block -> Int? in
-            let start = Swift.min(block.start.utf8Offset, bytes.count)
-            let end = Swift.max(start, Swift.min(block.end.utf8Offset, bytes.count))
-            var lineStart = start
-            // Imperative: a line at a time, each from where the last ended.
-            while lineStart < end {
-                let lineEnd = bytes[lineStart..<end].firstIndex {
-                    $0 == UInt8(ascii: "\n") || $0 == UInt8(ascii: "\r")
-                } ?? end
-                if let slash = bytes[lineStart..<lineEnd].firstIndex(of: UInt8(ascii: "/")),
-                   opensAcrossLines(bytes[slash..<lineEnd]) {
-                    return lines.line(atUTF8Offset: slash)
-                }
-                lineStart = lineEnd + 1
+        let ranges = blocks.map { $0.start.utf8Offset..<$0.end.utf8Offset }
+        var scannedTo = 0
+        // Imperative: each line is scanned once, from its first such `/`.
+        for token in tokens where isOperator(token) {
+            let start = token.positionAfterSkippingLeadingTrivia.utf8Offset
+            let block = firstIndex(in: ranges) { $0.lowerBound > start } - 1
+            guard block >= 0, ranges[block].contains(start),
+                  let slash = token.text.utf8.firstIndex(of: UInt8(ascii: "/"))
+                    .map({ start + token.text.utf8.distance(from: token.text.utf8.startIndex, to: $0) }),
+                  slash >= scannedTo, slash < bytes.count
+            else { continue }
+            let lineEnd = bytes[slash...].firstIndex { $0 == UInt8(ascii: "\n") || $0 == UInt8(ascii: "\r") }
+                ?? bytes.count
+            scannedTo = lineEnd
+            let rest = bytes[slash..<lineEnd]
+            let holdsDirective = rest.indices.contains { index in
+                rest[index] == UInt8(ascii: "#") && isDirective(bytes[(index + 1)...])
             }
-            return nil
+            if opensAcrossLines(rest) || holdsDirective { return lines.line(atUTF8Offset: slash) }
         }
-        .first
+        return nil
+    }
+
+    /// Whether `token` is an operator, or text the parser couldn't read.
+    private static func isOperator(_ token: TokenSyntax) -> Bool {
+        switch token.tokenKind {
+        case .binaryOperator, .prefixOperator, .postfixOperator, .unknown: true
+        default: false
+        }
     }
 
     /// The bare-slash literals among `tokens`, a tree's tokens in source
