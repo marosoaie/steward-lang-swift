@@ -11,8 +11,9 @@ import SwiftSyntax
 /// ```
 ///
 /// A pull request controls the source, and swift-syntax's parser can't
-/// read every source within bounded stack, memory and time, so a source
-/// that might not be read safely is refused with a `Refusal` rather than
+/// read every source within bounded stack, memory and time, nor every
+/// line as a compiler does, so a source that might not be read safely, or
+/// as a compiler reads it, is refused with a `Refusal` rather than
 /// parsed. Let the error fail the rule, as a rule that throws does: a
 /// refused file that was skipped instead would let a pull request hide
 /// from every rule with one construct.
@@ -76,7 +77,10 @@ public struct SwiftFile: Sendable {
     ///   the parser, nests past the parser's limit of 256, its tree is
     ///   too deep for a recursive walk, the parse
     ///   runs out of time (two seconds, and 50 µs a byte), or an earlier
-    ///   parse ran out of time and still runs.
+    ///   parse ran out of time and still runs; or when a line holds a regex
+    ///   literal or a raw identifier that a compiler can read otherwise
+    ///   than the parser (`regexFollowedAcrossLines`,
+    ///   `rawIdentifierReadAsCode`).
     public init(source: String, path: String) throws(Refusal) {
         self = try Self.read(
             source: source,

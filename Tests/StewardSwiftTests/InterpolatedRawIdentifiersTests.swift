@@ -28,6 +28,12 @@ struct InterpolatedRawIdentifiersTests {
         // compiler's scan reads too.
         ("let s = \"\\(`a#\"b\"c`)\"\n", 1),
         ("let s = \"\\(`a\"\"\"\"b`)\"\n", 1),
+        // A name after a nested interpolation has closed, in the outer
+        // one; each name on its own, though the next would pair it; and
+        // the first that isn't read, after one that is.
+        ("let s = \"\\(f(\"\\(x)\"), `a(b`)\"\n", 1),
+        ("let s = \"\\(`a(b` + `c)d`)\"\n", 1),
+        ("let s = \"\"\"\n\\(`a(b)` +\n`c(d`)\n\"\"\"\n", 3),
     ]
 
     @Test("a raw identifier in a string's interpolation holding what a compiler reads as code is refused",
@@ -60,6 +66,10 @@ struct InterpolatedRawIdentifiersTests {
         "func f(_ a: Bool) -> String {\n    \"\\(a ? \"`foo(` opens\" : \"none\")\"\n}\n",
         "let s = \"use \\(x > 0 ? \"`)` closes\" : \"`\\\"` quote\")\"\n",
         "let s = \"\"\"\n  \\(flag ? \"`foo(` opens\" : \"none\")\n  \"\"\"\n",
+        // A name after an extended regex literal in a single-line
+        // string, whose interpolation a compiler's scan ends by the
+        // line's end.
+        "let s = \"\\(f(#/\"/#, `\"x\"`))\"\n",
     ]
 
     @Test("raw identifiers a compiler reads as the parser does are read", arguments: read)
@@ -90,9 +100,9 @@ struct InterpolatedRawIdentifiersTests {
     func description() {
         #expect("\(SwiftFile.Refusal.rawIdentifierReadAsCode(line: 4))" == """
             Line 4 has a raw identifier in a string's interpolation whose text a compiler, finding the \
-            interpolation's end, reads as code: it opens a parenthesis or a string it doesn't close, closes a \
-            parenthesis it didn't open, starts a comment or a raw or multi-line string, or holds a backslash, so the \
-            lines after it can't be read reliably. Rename it, or move it out of the string.
+            interpolation's end, reads as code: it opens a parenthesis, or a `\"` or `'` quote, that it doesn't \
+            close, closes a parenthesis it didn't open, starts a comment or a raw or multi-line string, or holds a \
+            backslash, so the lines after it can't be read reliably. Rename it, or move it out of the string.
             """)
     }
 }
