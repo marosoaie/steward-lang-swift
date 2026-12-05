@@ -153,7 +153,10 @@ enum RegexLines {
             guard block >= 0, ranges[block].contains(start),
                   let slash = token.text.utf8.firstIndex(of: UInt8(ascii: "/"))
                     .map({ start + token.text.utf8.distance(from: token.text.utf8.startIndex, to: $0) }),
-                  slash >= scannedTo, slash < bytes.count
+                  slash >= scannedTo, slash < bytes.count,
+                  // A bare literal can't start with a space or a tab.
+                  slash + 1 >= bytes.count
+                    || (bytes[slash + 1] != UInt8(ascii: " ") && bytes[slash + 1] != UInt8(ascii: "\t"))
             else { continue }
             let lineEnd = bytes[slash...].firstIndex { $0 == UInt8(ascii: "\n") || $0 == UInt8(ascii: "\r") }
                 ?? bytes.count
@@ -336,7 +339,7 @@ enum RegexLines {
 
     /// Whether `text` starts with the name of a directive, after a `#`,
     /// which a compiler skipping a block reads wherever it stands.
-    private static func isDirective(_ text: ArraySlice<UInt8>) -> Bool {
+    static func isDirective(_ text: ArraySlice<UInt8>) -> Bool {
         ["if", "elseif", "else", "endif"].contains { name in
             text.starts(with: name.utf8) && text.dropFirst(name.utf8.count).first.map { byte in
                 !(byte == UInt8(ascii: "_") || (UInt8(ascii: "a")...UInt8(ascii: "z")).contains(byte | 0x20)

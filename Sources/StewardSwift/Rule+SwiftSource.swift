@@ -213,6 +213,9 @@ struct SwiftSourceReading: Sendable {
             if let line = RegexLines.firstOpenerAfterSlash(in: clauses, tokens: tokens, source: source, lines: lines) {
                 return .refused(.regexFollowedAcrossLines(line: line))
             }
+            // A block whose directives the parser read past, in text it ran
+            // on, ends elsewhere for a compiler skipping it.
+            guard VersionClauses.directivesAreOwn(clauses, in: file.syntax, source: source) else { return .damaged }
             switch parse(VersionClauses.blanking(clauses, in: source), changed.path) {
             case .failure(let refusal):
                 // A refusal fails the rule, whichever reading it comes from.

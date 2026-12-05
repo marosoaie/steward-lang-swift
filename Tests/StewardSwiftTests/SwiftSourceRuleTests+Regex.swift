@@ -58,7 +58,29 @@ extension SwiftSourceRuleTests {
         #endif
     }
 
-    @Test("a version block whose comments or strings hold `/*`, `\"\"\"` or a directive is read past", arguments: [
+    /// Version blocks whose directives the parser read past, in text it ran
+    /// on.
+    static let foreignDirectiveSources: [String] = [
+            "#if compiler(>=6.0)\nfunc f() { _ = try!/\"\\(\"/ }\n#endif\npublic class Loose {}\n"
+                + "#if compiler(>=6.0)\n#endif\n",
+            "#if compiler(>=99)\nr = \"\\(\"\n#endif\npublic class Loose {}\n#if compiler(>=99)\n#endif\n",
+    ]
+
+    @Test(
+        "a version block whose directives the parser read past, in text it ran on, is skipped with its file",
+        arguments: foreignDirectiveSources
+    )
+    func foreignDirectiveInVersionBlock(source: String) async throws {
+        let context = try Self.created(["Sources/Never.swift": source])
+        let rule = Rule.swiftSource("Functions", reportingSkipsAs: .warning, Self.everyFunction)
+        let found = try await rule.evaluate(context)
+        #expect(found.map(\.kind) == [.warning])
+        #expect(found.first?.text.contains("skipped `Sources/Never.swift`, with syntax errors") == true, "\(found)")
+    }
+
+    /// Version blocks whose comments or strings hold `/*`, `"""` or a
+    /// directive, and whose `/` operators have space after them.
+    static let commentSources: [String] = [
         "#if compiler(>=99)\n/// Doc.\nfunc f() {\n    /* note */\n    let x = ~~~ new syntax 1 2\n}\n#endif\n"
             + "class Kept {}\n",
         "#if compiler(>=99)\nfunc f() {\n    let x = ~~~ new syntax 1 2\n}\n// See https://a/ for \"\"\" strings\n"
@@ -66,7 +88,16 @@ extension SwiftSourceRuleTests {
         "#if compiler(>=99)\nfunc f() {\n    let x = ~~~ new syntax 1 2 // or #if x\n}\n#endif\nclass Kept {}\n",
         "#if compiler(>=99)\nfunc f() {\n    let x = ~~~ new syntax 1 2\n    let s = \"a/b /* c\"\n}\n#endif\n"
             + "class Kept {}\n",
-    ])
+        "#if compiler(>=99)\nfunc f(total: Int) {\n    let x = ~~~ new syntax 1 2\n"
+            + "    let half = total / 2 /* rounds down */\n}\n#endif\nclass Kept {}\n",
+        "#if compiler(>=99)\nfunc f(total: Int) {\n    let x = ~~~ new syntax 1 2\n"
+            + "    let half = total / 2 // as in the #if below\n}\n#endif\nclass Kept {}\n",
+    ]
+
+    @Test(
+        "a version block whose comments or strings hold `/*`, `\"\"\"` or a directive is read past",
+        arguments: commentSources
+    )
     func commentsInVersionBlock(source: String) throws {
         let file = try SwiftFile(source: source, path: "A.swift")
         let lines = file.sourceLines

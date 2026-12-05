@@ -91,6 +91,41 @@ enum VersionClauses {
         return blocks.sorted { $0.clause.position < $1.clause.position }
     }
 
+    /// Whether each directive that starts a line in `blocks`' code, as a
+    /// compiler skipping it reads them, is one the tree holds as a
+    /// directive. One the parser read past, in text it couldn't place or a
+    /// literal it ran on, ends the block elsewhere for such a compiler.
+    static func directivesAreOwn(_ blocks: [Block], in syntax: some SyntaxProtocol, source: String) -> Bool {
+        let bytes = Array(source.utf8)
+        let own = Set(syntax.tokens(viewMode: .sourceAccurate).compactMap { token -> Int? in
+            switch token.tokenKind {
+            case .poundIf, .poundElseif, .poundElse, .poundEndif:
+                let isOwn = token.parent?.is(IfConfigClauseSyntax.self) == true
+                    || token.parent?.is(IfConfigDeclSyntax.self) == true
+                return isOwn ? token.positionAfterSkippingLeadingTrivia.utf8Offset : nil
+            default:
+                return nil
+            }
+        })
+        return blocks.allSatisfy { block in
+            let end = Swift.min(block.end.utf8Offset, bytes.count)
+            var lineStart = Swift.min(block.start.utf8Offset, end)
+            // Imperative: a line at a time, each from where the last ended.
+            while lineStart < end {
+                let first = bytes[lineStart..<end].firstIndex { $0 != UInt8(ascii: " ") && $0 != UInt8(ascii: "\t") }
+                    ?? end
+                if first < end, bytes[first] == UInt8(ascii: "#"), RegexLines.isDirective(bytes[(first + 1)...]),
+                   !own.contains(first) {
+                    return false
+                }
+                let lineEnd = bytes[first..<end].firstIndex { $0 == UInt8(ascii: "\n") || $0 == UInt8(ascii: "\r") }
+                    ?? end
+                lineStart = lineEnd + 1
+            }
+            return true
+        }
+    }
+
     /// `source` with the code of `blocks` blanked: each of its bytes but a
     /// line feed becomes a space, so every line keeps its number, every
     /// other byte its offset, and the clauses are empty. The trivia around
