@@ -124,6 +124,34 @@ enum RegexLines {
         return refused.map { lines.line(of: $0) }.min()
     }
 
+    /// The line of the first line of `blocks`, code a reading leaves out,
+    /// that holds a `/` and, from its first one on, `/*`, `"""` or a `#/`
+    /// that ends it; nil when there's none. A compiler can read a `/…/`
+    /// literal from that `/` where the parser reads none, so the parser's
+    /// comment or literal can run past the block, which the two then end
+    /// in different places. Each byte is read once.
+    static func firstOpenerAfterSlash(in blocks: [VersionClauses.Block], source: String, lines: SourceLines) -> Int? {
+        let bytes = Array(source.utf8)
+        return blocks.lazy.compactMap { block -> Int? in
+            let start = Swift.min(block.start.utf8Offset, bytes.count)
+            let end = Swift.max(start, Swift.min(block.end.utf8Offset, bytes.count))
+            var lineStart = start
+            // Imperative: a line at a time, each from where the last ended.
+            while lineStart < end {
+                let lineEnd = bytes[lineStart..<end].firstIndex {
+                    $0 == UInt8(ascii: "\n") || $0 == UInt8(ascii: "\r")
+                } ?? end
+                if let slash = bytes[lineStart..<lineEnd].firstIndex(of: UInt8(ascii: "/")),
+                   opensAcrossLines(bytes[slash..<lineEnd]) {
+                    return lines.line(atUTF8Offset: slash)
+                }
+                lineStart = lineEnd + 1
+            }
+            return nil
+        }
+        .first
+    }
+
     /// The bare-slash literals among `tokens`, a tree's tokens in source
     /// order, and the extended ones inside a string's interpolation, by
     /// their first token and their last, and whether each is bare: a `/`

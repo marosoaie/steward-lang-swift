@@ -98,7 +98,10 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   the block's code left out, and the block is a skip of its own, at its
   line. The parser and the compiler can read such a block differently,
   so the compiler may build code the rule left out: the skip is the
-  notice. Other errors skip the file, among them one on a
+  notice. A block with a line that holds a `/` and, after it, `/*`,
+  `"""` or a `#/` that ends the line isn't read past but refused: a
+  compiler may read a `/…/` literal from that `/`, and end the block
+  elsewhere than the parser does. Other errors skip the file, among them one on a
   directive's line, one in an `#if` in a postfix chain, in a
   declaration's attributes or in a `switch`, and, with swift-syntax 602,
   an unclosed `{` before an `#else`. A symbolic link, a submodule and a
@@ -157,8 +160,9 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   its line, or ending in `#/` with a `/#` after it, one holding a `"`
   and then `\(` with a brace after it, as in `/"\(\d{2}\)"/`, and one whose
   closing slash follows an escaped one, as in `/https:\/\//`, with code
-  after it on its line. A
-  refusal fails the rule, so please report one as an ordinary bug.
+  after it on its line, and a version block with syntax errors and a
+  line such as `x = a / b /* c */` in it. A refusal fails the rule, so
+  please report one as an ordinary bug.
 - **A `/…/` literal's own line, in Swift 5 mode.** The regex-line
   refusal covers the lines after such a literal, not its own. A target
   built in the Swift 5 language mode without bare-slash regex literals
