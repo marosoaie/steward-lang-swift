@@ -76,6 +76,16 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   literal, so an extended one (`#/…/#`) in a string's interpolation is
   refused inside a multi-line string, and where `/*`, `"""`, a `#/` that
   ends the line or a directive follows it on its line.
+- **It refuses a raw identifier a compiler reads as code.** That scan
+  for an interpolation's end counts parentheses and reads strings and
+  comments, and knows no raw identifier either, so one inside a string's
+  interpolation whose text, read so, opens a parenthesis, or a `"` or
+  `'` quote, that it doesn't close, closes a parenthesis it didn't open,
+  starts a comment or a raw or multi-line string, or holds a backslash,
+  can end the string, and what follows, elsewhere for a compiler than
+  for the parser. Such a source is refused, each name judged on its own,
+  even where a comment, or a raw or multi-line string, closes within it;
+  one whose parentheses and quotes pair up is read.
 - **It reads source that isn't valid Swift.** Truncated, mutated or
   damaged source is parsed with the parser's repairs, and
   `syntax.hasError` says so. That isn't a refusal.

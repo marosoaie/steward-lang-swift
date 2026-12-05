@@ -112,6 +112,8 @@ struct RefusalTests {
             (.nestedPastParserLimit(limit: 256), "more than 256 levels deep"),
             (.timedOut(limit: .seconds(52)), "didn't finish within 52 s"),
             (.earlierParseStillRunning, "An earlier file's parse ran out of time"),
+            (.regexFollowedAcrossLines(line: 2), "Line 2 has a `/…/` literal"),
+            (.rawIdentifierReadAsCode(line: 4), "Line 4 has a raw identifier"),
         ]
     )
     func descriptions(refusal: Refusal, text: String) {
