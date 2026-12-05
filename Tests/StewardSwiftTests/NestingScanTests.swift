@@ -87,6 +87,20 @@ struct NestingScanTests {
         "let tips = [\n" + String(repeating: "    \"Please try again\",\n", count: 600) + "]\n",
         "let states = [\n" + String(repeating: "    \"idle -> running\",\n", count: 600) + "]\n",
         "let prompts = [\n" + String(repeating: "    \"Voulez-vous continuer ?\",\n", count: 600) + "]\n",
+        // Blocks after a literal, a postfix operator, a generic type and a
+        // trailing closure, and a `repeat` loop, each ending its `if`.
+        "func f() {\n" + String(repeating: "    if a == 1 { g() }\n    if a == \"x\" { g() }\n", count: 600) + "}\n",
+        "func f() {\n"
+            + String(repeating: "    if a! == b { try g() }\n    if let b = a as? Int? { try g() }\n", count: 600)
+            + "}\n",
+        "func f() {\n    if x is Array<Int> { g() }\n" + String(repeating: "    try g()\n", count: 600) + "}\n",
+        "func f() {\n" + String(repeating: "    if xs.contains { $0 > 1 } { try g() }\n", count: 600) + "}\n",
+        "func f() {\n    repeat { n += 1 } while n < 3\n" + String(repeating: "    try g()\n", count: 600) + "}\n",
+        // Lines of arrows in a string, which the second pass reads as code.
+        "let edges = \"\"\"\n" + String(repeating: "A1 -> B\n", count: 600) + "\"\"\"\n",
+        "let rocks = \"\"\"\n" + String(repeating: "498,4 -> 498,6 -> 496,6\n", count: 600) + "\"\"\"\n",
+        // Raw identifiers, whose text is a name's.
+        String(repeating: "func `can't fail; won't throw: try if`() {}\n", count: 600),
     ]
 
     /// Shapes nested past their limits through brackets, lines and comments,
@@ -147,6 +161,37 @@ struct NestingScanTests {
             .prefixKeywords
         ),
         ("let x: " + String(repeating: "(A) -> A. init -> ", count: 600) + "A", .functionTypes),
+        // `if`s still pending after an inner one's blocks, across a line
+        // that goes on or one the parser reads on from; blocks that are
+        // trailing closures; lines that go on with an arrow's effects; and
+        // raw identifiers, and a member's name after a comment.
+        (
+            "let x = " + String(repeating: String(repeating: "if ", count: 300) + "a {} else {}\nas T == ", count: 3)
+                + "a",
+            .prefixKeywords
+        ),
+        (
+            "let x = " + String(repeating: String(repeating: "if ", count: 300) + "a {} else {}\nfoo == ", count: 3)
+                + "a",
+            .prefixKeywords
+        ),
+        (
+            "let x = " + String(
+                repeating: String(repeating: "if ", count: 300) + String(repeating: "a {} == ", count: 300)
+                    + "a {} else {}\nfoo == ",
+                count: 3
+            ) + "a",
+            .prefixKeywords
+        ),
+        (
+            "let x = " + String(repeating: String(repeating: "a ? ", count: 300) + "a\nthrows -> ", count: 3) + "a",
+            .conditionalOperators
+        ),
+        ("let x = " + String(repeating: "`;` ? ", count: 600) + "a", .conditionalOperators),
+        ("let x = " + String(repeating: "`:` ? `:` ? ", count: 300) + "a", .conditionalOperators),
+        ("let x: " + String(repeating: "@`;` (A) -> ", count: 600) + "A", .functionTypes),
+        ("let x: " + String(repeating: "@`a let` (A) -> ", count: 600) + "A", .functionTypes),
+        ("let x: " + String(repeating: "(A) -> @A./**/let ", count: 600) + "A", .functionTypes),
     ]
 
     static let commentAndStringCases: [String] = [

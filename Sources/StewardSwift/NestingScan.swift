@@ -121,6 +121,9 @@ struct NestingScanner {
     /// Whether the last word came right after a `}`, as a trailing
     /// closure's label does.
     var wordFollowsBlock = false
+    /// Whether a `{` that took a pending mark, and could be a trailing
+    /// closure, closed last.
+    var closedMayBeTrailingClosure = false
 
     init(bytes: [UInt8], followsLiterals: Bool) {
         self.bytes = bytes
@@ -352,7 +355,7 @@ struct NestingScanner {
         let letters = Array(word.utf8)
         let matches = letters.indices.allSatisfy { byte(at: offset + $0) == letters[$0] }
         guard matches, let next = byte(at: offset + letters.count) else { return matches }
-        return !(next.isASCIILetterOrDigit || next == UInt8(ascii: "_"))
+        return !next.continuesWord
     }
 
     private mutating func replaceTop(with context: Context) {
@@ -388,13 +391,5 @@ struct NestingScanner {
         let quotes = isMultiline ? 3 : 1
         return (0..<quotes).allSatisfy { byte(at: $0) == UInt8(ascii: "\"") }
             && (0..<hashes).allSatisfy { byte(at: quotes + $0) == UInt8(ascii: "#") }
-    }
-}
-
-extension UInt8 {
-    fileprivate var isASCIILetterOrDigit: Bool {
-        (UInt8(ascii: "a")...UInt8(ascii: "z")).contains(self)
-            || (UInt8(ascii: "A")...UInt8(ascii: "Z")).contains(self)
-            || (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(self)
     }
 }

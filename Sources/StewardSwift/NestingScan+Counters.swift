@@ -10,18 +10,19 @@ struct RecursionCounts {
     var patternWords = 0
     /// `->` in a type that is still open.
     var functionTypes = 0
-    /// Whether an `if`, `switch` or `repeat` stands at this level, whose
-    /// condition or operand can run on to its `{` across almost anything:
-    /// the keywords then go on until its statement ends, at a block closed
-    /// and a line that starts with another word, or the level's closer.
-    var isMarked = false
-    /// Whether the bracket this level opened with is a `{` after a word, a
-    /// `)` or a `]`, with at most one `if`, `switch` or `repeat` pending: a
-    /// statement's block, which can end the statement. One after more, as
-    /// in an `if` inside a condition, ends only the innermost.
+    /// Whether the bracket this level opened with is a `{` that can be a
+    /// statement's block and leaves no `if`, `switch` or `repeat` pending,
+    /// so it can end the statement. One that leaves one pending, as an
+    /// `if` inside a condition's does, ends only the innermost.
     var opensBlock = false
-    /// The `if`, `switch` and `repeat` since this level's last `{`.
+    /// The `if`, `switch` and `repeat` at this level whose block hasn't
+    /// opened. A condition or operand can run on to its `{` across almost
+    /// anything, so while one is pending, the keywords go on.
     var pendingMarks = 0
+    /// Whether the `{` this level opened with took a pending mark and
+    /// could still be a trailing closure: a token stands after it on its
+    /// line, and the parser tells by what follows its `}`.
+    var mayBeTrailingClosure = false
     /// Whether the bracket this level opened with is a `(` or a `[`, whose
     /// elements a comma ends.
     var listsElements = false
@@ -51,6 +52,14 @@ extension NestingScan {
         ["func", "init", "subscript", "var", "let", "case", "typealias", "associatedtype"].map { Array($0.utf8) }
     )
 
+    /// Words before which an operand can start, so a `{` after one opens a
+    /// closure, not a block: the keywords that wrap what follows but those
+    /// with a block of their own, and a few statements'.
+    static let operandTakingWords: Set<[UInt8]> = Set(
+        ["try", "await", "each", "consume", "copy", "borrow", "unsafe", "_move", "_borrow", "in", "return", "throw"]
+            .map { Array($0.utf8) }
+    )
+
     /// Words after which a line goes on: a cast's or a check's, and a
     /// type's modifiers.
     static let continuingWords: Set<[UInt8]> = Set(
@@ -58,17 +67,13 @@ extension NestingScan {
             .map { Array($0.utf8) }
     )
 
+    /// The words that go on an expression from the start of a line, as
+    /// the parser reads its operators: a cast, a check, and an arrow's
+    /// effects.
+    static let continuingLineStarts = ["is", "as", "async", "throws"]
+
     /// The bytes an operator is made of.
     static let operatorBytes: Set<UInt8> = Set("/=-+!*%<>&|^~?.".utf8)
-}
-
-/// The last token before the cursor, but space and comments: whether a
-/// line break after it can end a statement.
-enum LastToken {
-    /// A word, and whether a line it ends goes on, as one that ends in a
-    /// counted keyword, a cast or a type's modifier does.
-    case word(holdsOpen: Bool)
-    case other(UInt8)
 }
 
 /// The counters for the shapes the parser reads by recursing with no
@@ -80,55 +85,6 @@ enum LastToken {
 /// bracket's opening when the bracket closes. A reset takes a count back
 /// to the innermost bracket's.
 extension NestingScanner {
-    /// The counts at the innermost open bracket's opening.
-    var base: RecursionCounts {
-        bases.last ?? RecursionCounts()
-    }
-
-    /// A `(`, `[`, `{` or interpolation opens: the counts go on inside it.
-    /// `isBlock` says whether it's a `{`.
-    mutating func openLevel(isBlock: Bool = false, listsElements: Bool = false) {
-        var saved = counts
-        saved.listsElements = listsElements
-        if isBlock { saved.pendingMarks = 0 }
-        saved.opensBlock = isBlock && counts.pendingMarks < 2 && {
-            switch tokenBefore {
-            case .word: true
-            case .other(let byte): byte == UInt8(ascii: ")") || byte == UInt8(ascii: "]")
-            case nil: false
-            }
-        }()
-        bases.append(saved)
-        counts.isMarked = false
-        counts.pendingMarks = 0
-    }
-
-    /// A bracket closes: the counts are back to its opening's. After a
-    /// statement's block, the statement ends at a line that starts with a
-    /// word but `else` or `where`.
-    mutating func closeLevel() {
-        if let saved = bases.popLast() {
-            counts = saved
-            followsBlock = saved.opensBlock
-            counts.opensBlock = false
-        }
-    }
-
-    /// A `;`, which ends a statement at this level.
-    mutating func endStatement() {
-        let base = base
-        counts.ternaries = base.ternaries
-        counts.functionTypes = base.functionTypes
-        if !counts.isMarked {
-            counts.keywords = base.keywords
-        }
-    }
-
-    /// An assignment, which ends a type.
-    mutating func endType() {
-        counts.functionTypes = base.functionTypes
-    }
-
     /// Whether `current`, the byte at the cursor, was taken here, and the
     /// shape it took past its limit, if one. A line break, a word, `?`, `:`,
     /// `->` and, in the pass that follows them, a comment are.
@@ -163,9 +119,8 @@ extension NestingScanner {
             if byte(at: 1) == UInt8(ascii: "/") { skipLineComment() } else { skipBlockComment() }
             return (true, nil)
         }
-        if current.startsWord {
-            return (true, scanWord())
-        }
+        let name = scanName(current)
+        if name.isTaken { return name }
         counts.patternWords = base.patternWords
         tokenBefore = lastToken
         lastToken = .other(current)
@@ -181,57 +136,6 @@ extension NestingScanner {
             return (true, counts.functionTypes > NestingScan.functionTypeDepth ? .functionTypes : nil)
         default:
             return (false, nil)
-        }
-    }
-
-    /// Ends the statements that `current`, the first byte of a token, shows
-    /// to have ended, at the level's base.
-    private mutating func endStatements(before current: UInt8, startsComment: Bool) {
-        // A line that starts with a word after one that can end a statement
-        // starts one; in the pass that reads them as code, so does a
-        // comment's line.
-        // A line that starts with `is` or `as` goes on with the one before.
-        let continues = ["is", "as"].contains { matchesWord($0, at: 0) }
-        if followsLineEnd, (current.startsWord && !continues) || (!followsLiterals && startsComment) {
-            counts.ternaries = base.ternaries
-            if !counts.isMarked { counts.keywords = base.keywords }
-        }
-        followsLineEnd = false
-        // A block closed, then a line that starts with a word but `else` or
-        // `where`, or with a macro or an attribute: the statement the block
-        // belonged to has ended.
-        let startsStatement = current.startsWord || current == UInt8(ascii: "#") || current == UInt8(ascii: "@")
-        if followsBlockLine, startsStatement, !["else", "where"].contains(where: { matchesWord($0, at: 0) }) {
-            counts.isMarked = false
-            counts.keywords = base.keywords
-        }
-        if !startsComment || !followsLiterals {
-            followsBlock = false
-            followsBlockLine = false
-        }
-    }
-
-    /// Where the comment at the cursor ends, if on its line: the line's end
-    /// for `//`, and past the first `*/` for `/*`.
-    private func commentEndOnLine() -> Int? {
-        let lineEnd = bytes[index...].firstIndex { $0 == UInt8(ascii: "\n") || $0 == UInt8(ascii: "\r") }
-            ?? bytes.count
-        if byte(at: 1) == UInt8(ascii: "/") { return lineEnd }
-        let rest = bytes[(index + 2)..<lineEnd]
-        return rest.indices.first { rest[$0...].starts(with: "*/".utf8) }.map { $0 + 2 }
-    }
-
-    /// Whether a line end here can end a statement: the line ends in `)`,
-    /// `]`, a string's closing quote, a digit, or a word that wraps
-    /// nothing. Not `}`, after which a labelled trailing closure can start
-    /// a line.
-    private var endsStatementAtLineEnd: Bool {
-        switch lastToken {
-        case .other(let byte):
-            byte == UInt8(ascii: ")") || byte == UInt8(ascii: "]") || byte == UInt8(ascii: "\"")
-                || (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(byte)
-        case .word(let holdsOpen): !holdsOpen
-        case nil: false
         }
     }
 
@@ -266,7 +170,7 @@ extension NestingScanner {
             if case .word = tokenBefore, wordFollowsBlock {} else {
                 counts.ternaries = Swift.max(base.ternaries, counts.ternaries - 1)
             }
-        } else if base.listsElements, !counts.isMarked, angleBrackets == 0 {
+        } else if base.listsElements, counts.pendingMarks == 0, angleBrackets == 0 {
             counts.ternaries = base.ternaries
             counts.keywords = base.keywords
             counts.functionTypes = base.functionTypes
@@ -274,14 +178,44 @@ extension NestingScanner {
         advance()
     }
 
-    /// The last byte before the cursor that isn't space, if one.
-    private var precedingNonSpace: UInt8? {
-        bytes[..<index].last { !$0.isSpace && $0 < 0x80 }
+    /// Whether a word or a raw identifier at the cursor, starting with
+    /// `current`, was taken, and the shape it took past its limit, if one.
+    private mutating func scanName(_ current: UInt8) -> (isTaken: Bool, excess: NestingScan.Shape?) {
+        if current.startsWord {
+            return (true, scanWord())
+        }
+        guard current == UInt8(ascii: "`"), let end = rawIdentifierEnd() else { return (false, nil) }
+        scanRawIdentifier(to: end)
+        return (true, nil)
+    }
+
+    /// Where the raw identifier at the cursor ends, as the lexer reads one:
+    /// past the next `` ` `` on its line, or nil when none closes it there.
+    /// In the pass that reads literals as code, one with a `\` isn't
+    /// taken, since a string's interpolation could be in it.
+    private func rawIdentifierEnd() -> Int? {
+        let start = index + 1
+        guard let close = bytes[start...].firstIndex(where: {
+            $0 == UInt8(ascii: "`") || $0 == UInt8(ascii: "\n") || $0 == UInt8(ascii: "\r")
+        }), bytes[close] == UInt8(ascii: "`")
+        else { return nil }
+        if !followsLiterals, bytes[start..<close].contains(UInt8(ascii: "\\")) { return nil }
+        return close + 1
+    }
+
+    /// A raw identifier, up to `end`: one name, whatever it holds.
+    private mutating func scanRawIdentifier(to end: Int) {
+        wordFollowsBlock = {
+            if case .other(let byte)? = lastToken { byte == UInt8(ascii: "}") } else { false }
+        }()
+        counts.patternWords = base.patternWords
+        lastToken = .word(holdsOpen: false, endsOperand: true)
+        advance(by: end - index)
     }
 
     /// A word. A keyword that wraps what follows adds to the keywords,
     /// `try` with a `!` or `?` after it, and `if`, `switch` and `repeat`
-    /// mark the level; `let` and `var` add to a pattern's run, which any
+    /// add a pending mark; `let` and `var` add to a pattern's run, which any
     /// other token ends; a word that starts a declaration ends a type. A
     /// word after `` ` ``, `.`, `$`, `#` or `@` is a name, never a keyword.
     private mutating func scanWord() -> NestingScan.Shape? {
@@ -292,8 +226,10 @@ extension NestingScanner {
         let isName = index > 0 && !isOperatorDot
             && (bytes[index - 1].continuesWord || names.contains(bytes[index - 1]))
         // For ending a type, a word is a name after one of those across
-        // space too, as in `A. init`.
-        let isMemberName = isName || precedingNonSpace.map(names.contains) == true
+        // space and comments too, as in `A. init`.
+        let isMemberName = isName || {
+            if case .other(let byte)? = lastToken { names.contains(byte) } else { false }
+        }()
         wordFollowsBlock = {
             if case .other(let byte)? = lastToken { byte == UInt8(ascii: "}") } else { false }
         }()
@@ -306,17 +242,22 @@ extension NestingScanner {
             ? counts.patternWords + 1
             : base.patternWords
         guard !isName, NestingScan.prefixKeywords.contains(word) else {
-            lastToken = .word(holdsOpen: NestingScan.continuingWords.contains(word))
+            let isContinuing = !isName && NestingScan.continuingWords.contains(word)
+            lastToken = !isName && word == Array("else".utf8)
+                ? .elseWord
+                : .word(
+                    holdsOpen: isContinuing,
+                    endsOperand: isName || !(isContinuing || NestingScan.operandTakingWords.contains(word))
+                )
             return counts.patternWords > NestingScan.prefixKeywordDepth ? .prefixKeywords : nil
         }
         if word == Array("try".utf8), byte(at: 0) == UInt8(ascii: "!") || byte(at: 0) == UInt8(ascii: "?") {
             advance()
         }
         if NestingScan.markingKeywords.contains(word) {
-            counts.isMarked = true
             counts.pendingMarks += 1
         }
-        lastToken = .word(holdsOpen: true)
+        lastToken = .word(holdsOpen: true, endsOperand: NestingScan.markingKeywords.contains(word))
         counts.keywords += 1
         return counts.keywords > NestingScan.prefixKeywordDepth ? .prefixKeywords : nil
     }
@@ -326,19 +267,24 @@ extension UInt8 {
     /// Whether a word can start with this byte: an ASCII letter or `_`. A
     /// non-ASCII character is taken for space, so no keyword hides behind
     /// one.
-    fileprivate var startsWord: Bool {
+    var startsWord: Bool {
         (UInt8(ascii: "a")...UInt8(ascii: "z")).contains(self) || (UInt8(ascii: "A")...UInt8(ascii: "Z")).contains(self)
             || self == UInt8(ascii: "_")
     }
 
     /// Whether a word goes on through this byte.
-    fileprivate var continuesWord: Bool {
-        startsWord || (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(self)
+    var continuesWord: Bool {
+        startsWord || isDigit
+    }
+
+    /// Whether this byte is an ASCII digit.
+    var isDigit: Bool {
+        (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(self)
     }
 
     /// Whether the lexer reads this byte as whitespace: a space, a tab, a
     /// line break, a vertical tab, a form feed or NUL.
-    fileprivate var isSpace: Bool {
+    var isSpace: Bool {
         [0x20, 0x09, 0x0A, 0x0D, 0x0B, 0x0C, 0x00].contains(self)
     }
 }

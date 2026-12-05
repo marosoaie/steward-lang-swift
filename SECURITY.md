@@ -127,8 +127,10 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   of more than 512 function types, 513 `let` or `var` in a row, or, since
   one pass reads literals and comments as code, more than 512 of the
   words it counts in a multi-line string or a block comment that follows
-  an `if`, `switch` or `repeat` whose statement hasn't ended. A refusal
-  fails the rule, so please report one as an ordinary bug.
+  an `if`, `switch` or `repeat` whose block hasn't opened, or that follow
+  one whose `{` comes right after an operator, as in `Foo<T>{`, where a
+  closure could start. A refusal fails the rule, so please report one as
+  an ordinary bug.
 - **A parse that runs out of time keeps running.** Nothing can stop the
   thread, so it holds a core until it ends or the run exits, and no other
   file is parsed meanwhile: each is refused, a failure of every Swift rule
