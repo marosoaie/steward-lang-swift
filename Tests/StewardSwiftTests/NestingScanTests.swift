@@ -192,6 +192,8 @@ struct NestingScanTests {
         ("let x: " + String(repeating: "@`;` (A) -> ", count: 600) + "A", .functionTypes),
         ("let x: " + String(repeating: "@`a let` (A) -> ", count: 600) + "A", .functionTypes),
         ("let x: " + String(repeating: "(A) -> @A./**/let ", count: 600) + "A", .functionTypes),
+        // A comment's end unbinds the operator after it.
+        ("f(" + String(repeating: "if a/**/+ {\n}, ", count: 600), .prefixKeywords),
     ]
 
     static let commentAndStringCases: [String] = [
@@ -301,7 +303,7 @@ struct NestingScanTests {
         // runner the test has reported 149 s, nearly all of it waiting for
         // threads.
         .timeLimit(.minutes(5)),
-        arguments: ["#", "\"", "/*", "\\(", "<", "[]", "\"\\(", "#\"", "\n#if A"]
+        arguments: ["#", "\"", "/*", "\\(", "<", "[]", "\"\\(", "#\"", "\n#if A", "\u{201C}a "]
     )
     func linear(unit: String) {
         let source = String(repeating: unit, count: 250_000 / unit.utf8.count)

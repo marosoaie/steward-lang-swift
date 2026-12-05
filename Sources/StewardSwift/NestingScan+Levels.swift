@@ -49,21 +49,32 @@ extension NestingScanner {
 
     /// Whether an operator bound to what comes before it, and not to what
     /// follows, ends before the cursor, with space between: a postfix
-    /// operator, as in `T? {` or `a! {`.
+    /// operator, as in `T? {` or `a! {`. Its characters are an operator's,
+    /// or combining marks; a comment's end among them leaves what follows
+    /// unbound, so it's none.
     private var followsPostfixOperator: Bool {
         var end = index
         while end > 0, bytes[end - 1] == UInt8(ascii: " ") || bytes[end - 1] == UInt8(ascii: "\t") {
             end -= 1
         }
         var start = end
-        // Bytes that aren't ASCII are taken for an operator's, as one before
-        // a block would be.
-        while start > 0, NestingScan.operatorBytes.contains(bytes[start - 1]) || bytes[start - 1] >= 0x80 {
-            start -= 1
+        // Imperative: back over the operator's characters, one at a time.
+        while start > 0 {
+            if NestingScan.operatorBytes.contains(bytes[start - 1]) {
+                start -= 1
+            } else if let character = nonASCIICharacter(endingAt: start),
+                      [.operatorCharacter, .mark].contains(character.kind) {
+                start = character.start
+            } else {
+                break
+            }
         }
         guard end < index, start < end, start > 0 else { return false }
+        let holdsCommentEnd = zip(bytes[start..<end], bytes[(start + 1)..<end]).contains { pair in
+            pair == (UInt8(ascii: "*"), UInt8(ascii: "/"))
+        }
         let before = bytes[start - 1]
-        return !before.isSpace && before < 0x80 && !"([{,;:".utf8.contains(before)
+        return !holdsCommentEnd && !before.isSpace && before < 0x80 && !"([{,;:".utf8.contains(before)
     }
 
     /// Whether a token follows `position` on its line: not a line end or a

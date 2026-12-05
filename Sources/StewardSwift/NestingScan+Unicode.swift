@@ -96,18 +96,47 @@ enum NonASCIICharacter {
 
 /// The scan's reading of characters that aren't ASCII.
 extension NestingScanner {
-    /// Whether the character just before the cursor is a name's that isn't
-    /// ASCII, or a combining mark: decoded from its first byte, at most
-    /// three back.
-    var followsNameCharacter: Bool {
-        guard index > 0, bytes[index - 1] >= 0x80 else { return false }
-        var start = index - 1
+    /// The character that isn't ASCII and ends at `end`, decoded from its
+    /// first byte, at most three back: where it starts, and how the lexer
+    /// reads it. Nil when the bytes there end none.
+    func nonASCIICharacter(endingAt end: Int) -> (start: Int, kind: NonASCIICharacter.Kind)? {
+        guard end > 0, bytes[end - 1] >= 0x80 else { return nil }
+        var start = end - 1
         // Imperative: back over continuation bytes, at most three.
-        while start > 0, index - start < 4, (0x80...0xBF).contains(bytes[start]) {
+        while start > 0, end - start < 4, (0x80...0xBF).contains(bytes[start]) {
             start -= 1
         }
         let character = NonASCIICharacter.read(in: bytes, at: start)
-        return start + character.length == index && [.name, .mark].contains(character.kind)
+        return start + character.length == end ? (start, character.kind) : nil
+    }
+
+    /// Whether a word at the cursor is glued to a name before it that the
+    /// character just before the cursor, which isn't ASCII, ends: a name's
+    /// character, but an opening curly quote, which opens a lexeme of its
+    /// own; or combining marks on one, on a letter, digit or `_`, or on
+    /// nothing, after space or at the start, where they start a name. Marks
+    /// on anything else, an operator's character among them, go on that.
+    var followsNameCharacter: Bool {
+        var end = index
+        // Imperative: back over the combining marks, a character at a time.
+        while let character = nonASCIICharacter(endingAt: end), character.kind == .mark {
+            end = character.start
+        }
+        let hasMarks = end < index
+        guard end > 0 else { return hasMarks }
+        guard bytes[end - 1] >= 0x80 else {
+            return hasMarks && (bytes[end - 1].continuesWord || bytes[end - 1].isSpace)
+        }
+        // Bytes that aren't UTF-8 are trivia.
+        guard let base = nonASCIICharacter(endingAt: end) else { return hasMarks }
+        switch base.kind {
+        case .name:
+            return !bytes[base.start...].starts(with: [0xE2, 0x80, 0x9C])
+        case .trivia:
+            return hasMarks
+        case .operatorCharacter, .mark:
+            return false
+        }
     }
 
     /// A character that isn't ASCII, as the lexer reads it: an operator's,
@@ -148,17 +177,24 @@ extension NestingScanner {
     /// Where the curly-quoted string at the cursor, which the lexer reads
     /// as one name, ends: past a closing `”` or `"` on its line, an escape
     /// skipped; or past its opening quote alone, when a line end or an
-    /// interpolation comes first.
-    private func curlyQuoteEnd() -> Int {
+    /// interpolation comes first. Where a search for one stopped so is
+    /// kept: a later opening quote before it, from which the search would
+    /// read the same bytes, ends at once.
+    private mutating func curlyQuoteEnd() -> Int {
         let opening = index + 3
+        guard opening >= unclosedCurlyQuotesEnd else { return opening }
         var position = opening
         // Imperative: a byte at a time, to what ends the string.
         while position < bytes.count {
             switch bytes[position] {
             case UInt8(ascii: "\n"), UInt8(ascii: "\r"):
+                unclosedCurlyQuotesEnd = position
                 return opening
             case UInt8(ascii: "\\"):
-                guard position + 1 < bytes.count, bytes[position + 1] != UInt8(ascii: "(") else { return opening }
+                guard position + 1 < bytes.count, bytes[position + 1] != UInt8(ascii: "(") else {
+                    unclosedCurlyQuotesEnd = position
+                    return opening
+                }
                 position += 2
             case UInt8(ascii: "\""):
                 return position + 1
@@ -168,6 +204,7 @@ extension NestingScanner {
                 position += 1
             }
         }
+        unclosedCurlyQuotesEnd = bytes.count
         return opening
     }
 }

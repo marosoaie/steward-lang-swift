@@ -54,6 +54,19 @@ struct NonASCIICharacterTests {
          .conditionalOperators),
         ("let x = a" + String(repeating: " ? <#;#>", count: 600) + String(repeating: " : a", count: 600),
          .conditionalOperators),
+        // A combining mark goes on the operator before it, so a word after
+        // both is a keyword; an opening curly quote, glued before a word or
+        // after one, starts a lexeme of its own.
+        ("let x = " + String(repeating: "if +\u{301}", count: 600) + "a" + String(repeating: " {}", count: 600),
+         .prefixKeywords),
+        ("let x = " + String(repeating: "if\u{201C}a\u{201D} == ", count: 600) + "a"
+            + String(repeating: " {}", count: 600), .prefixKeywords),
+        ("let x = " + String(repeating: "a == \u{201C}if ", count: 600) + "a" + String(repeating: " {}", count: 600),
+         .prefixKeywords),
+        // A no-break space unbinds the operator after it, which a block then
+        // follows as an operand, not as a statement's.
+        ("f(" + String(repeating: "if a + b\u{A0}+ {\n}, ", count: 600), .prefixKeywords),
+        ("f(" + String(repeating: "if a + b\u{A0}\u{B0} {\n}, ", count: 600), .prefixKeywords),
     ]
 
     /// Names, operators and spaces that aren't ASCII, in many short
@@ -73,6 +86,10 @@ struct NonASCIICharacterTests {
         "func f() {\n" + String(repeating: "    if a\u{B0} { g() }\n", count: 600) + "}\n",
         "func f() throws {\n    if x == categor\u{ED}as { g() }\n"
             + String(repeating: "    let a = try g()\n", count: 600) + "}\n",
+        // URLs in strings, whose `//` the pass reading literals as code
+        // reads as a comment's.
+        "func f() async throws {\n"
+            + String(repeating: "    let r = try await fetch(\"https://example.com/items\")\n", count: 600) + "}\n",
     ]
 
     @Test("an operator that isn't ASCII goes on an expression in the scan, as `+` does", arguments: operatorCases)

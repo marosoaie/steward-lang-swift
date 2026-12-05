@@ -186,7 +186,11 @@ extension NestingScanner {
             if byte(at: 1) == UInt8(ascii: "/") { skipLineComment() } else { skipBlockComment() }
             return
         }
-        if byte(at: 1) == UInt8(ascii: "/"), lineCommentEndsStatement == nil {
+        // A `//` right after a word and a `:`, as in a URL's `https://`, is
+        // more likely a string's than a comment's: the line's last token
+        // decides, as in code.
+        let followsScheme = index > 1 && bytes[index - 1] == UInt8(ascii: ":") && bytes[index - 2].continuesWord
+        if byte(at: 1) == UInt8(ascii: "/"), lineCommentEndsStatement == nil, !followsScheme {
             lineCommentEndsStatement = endsStatementAtLineEnd
         }
         tokenBefore = lastToken
@@ -260,10 +264,12 @@ extension NestingScanner {
             && NestingScan.operatorBytes.contains(bytes[index - 2])
         let word = Array(bytes[index...].prefix { $0.continuesWord })
         // A word glued to a name's character that isn't ASCII, before it
-        // or after it, is part of that name, as the lexer reads it.
-        let isGluedToName = followsNameCharacter || (index + word.count < bytes.count
-            && bytes[index + word.count] >= 0x80
-            && [.name, .mark].contains(NonASCIICharacter.read(in: bytes, at: index + word.count).kind))
+        // or after it, is part of that name, as the lexer reads it; an
+        // opening curly quote after it starts a lexeme of its own.
+        let end = index + word.count
+        let isGluedToName = followsNameCharacter || (end < bytes.count && bytes[end] >= 0x80
+            && [.name, .mark].contains(NonASCIICharacter.read(in: bytes, at: end).kind)
+            && !bytes[end...].starts(with: [0xE2, 0x80, 0x9C]))
         let isName = index > 0 && !isOperatorDot
             && (bytes[index - 1].continuesWord || names.contains(bytes[index - 1])) || isGluedToName
         // For ending a type, a word is a name after one of those across
