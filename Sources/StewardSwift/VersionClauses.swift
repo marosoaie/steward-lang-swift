@@ -128,6 +128,9 @@ enum VersionClauses {
             if token.tokenDiagnostic?.severity == .error { return true }
             switch token.tokenKind {
             case .stringQuote, .multilineStringQuote, .singleQuote, .rawStringPoundDelimiter:
+                // A raw string's interpolation, as in `\#(`, holds pounds
+                // of its own.
+                if let segment = token.parent?.as(ExpressionSegmentSyntax.self) { return segment.hasError }
                 let literal = token.parent?.as(StringLiteralExprSyntax.self).map(Syntax.init)
                     ?? token.parent?.as(SimpleStringLiteralExprSyntax.self).map(Syntax.init)
                 return literal?.hasError ?? true

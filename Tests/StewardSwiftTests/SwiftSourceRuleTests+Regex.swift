@@ -126,6 +126,25 @@ extension SwiftSourceRuleTests {
         #expect(found.first?.text.contains("skipped `Sources/Never.swift`, with syntax errors") == true, "\(found)")
     }
 
+    /// Version blocks with errors beside, and holding, a raw string's
+    /// interpolation, whose pounds are its own.
+    static let rawInterpolationSources: [String] = [
+        "struct S {\n  let x = 1\n  var json: String { #\"{\"a\": \\#(x)}\"# }\n#if compiler(>=99)\n"
+            + "  func f() -> some new Thing ~~ {}\n#endif\n  func load() {}\n}\n",
+        "#if compiler(>=99)\nlet y = ~~~ new 1 2\nlet s = #\"raw \\#(x)\"#\n#endif\nfunc load() {}\n",
+    ]
+
+    @Test(
+        "a version block with errors beside, or holding, a raw string's interpolation is read past",
+        arguments: rawInterpolationSources
+    )
+    func rawInterpolationNearVersionBlock(source: String) async throws {
+        let context = try Self.created(["Sources/A.swift": source])
+        let rule = Rule.swiftSource("Functions", reportingSkipsAs: .warning, Self.everyFunction)
+        let found = try await rule.evaluate(context)
+        #expect(found.map(\.text).contains("load"), "\(found)")
+    }
+
     /// Version blocks whose comments or strings hold `/*`, `"""` or a
     /// directive, and whose `/` operators have space after them.
     static let commentSources: [String] = [
