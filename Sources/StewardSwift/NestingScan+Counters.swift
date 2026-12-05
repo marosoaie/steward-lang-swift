@@ -26,7 +26,8 @@ struct RecursionCounts {
     /// could still be a trailing closure: a token stands after it on its
     /// line, and the parser tells by what follows its `}`.
     var mayBeTrailingClosure = false
-    /// The bracket this level opened with, which only its own kind closes.
+    /// The bracket this level opened with: a `)` or a `]` closes the level
+    /// only when it's its own kind.
     var bracket: Bracket?
 
     /// Whether the bracket this level opened with is a `(` or a `[`, whose
@@ -101,8 +102,9 @@ extension NestingScan {
 ///
 /// Each count goes on into a bracket opened inside it, since the parser's
 /// frames for it are still on the stack, and is back to what it was at the
-/// bracket's opening when the bracket closes. A reset takes a count back
-/// to the innermost bracket's.
+/// bracket's opening when the bracket closes, while the file's
+/// `NestingScan.takeBackBudget` lasts. A reset takes a count back to the
+/// innermost bracket's.
 extension NestingScanner {
     /// Whether `current`, the byte at the cursor, was taken here, and the
     /// shape it took past its limit, if one. A line break, a word, `?`, `:`,

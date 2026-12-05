@@ -19,7 +19,7 @@
 ///   into a bracket opened inside it, since the parser's frames for it are
 ///   still on the stack (`NestingScanner`'s `RecursionCounts`). The
 ///   bracket's close takes them, and `<`, back to its opening's, up to
-///   2,048 in a file (`takeBackBudget`).
+///   2,048 in a file in each pass (`takeBackBudget`).
 ///
 /// The scan reads the source twice. The first pass follows comments and
 /// string literals, so brackets in them don't count. It isn't a lexer,
@@ -42,7 +42,8 @@
 /// It can also refuse honest source, rarely: 513 comparisons at one level
 /// of brackets with no `{`, `}`, `;` or assignment between them there,
 /// or in brackets inside it once a file's closes have taken back 2,048
-/// comparisons and other shapes, or a run of regex literals holding an
+/// comparisons and other shapes, and so 513 keywords, as 257 lines of
+/// `#expect(try await f())` hold; or a run of regex literals holding an
 /// unescaped `[`, each of which the first pass counts as left open; and,
 /// in the counters, an `else if` chain of more than 511 branches, a tuple
 /// of more than 512 function types, or, in the second pass, prose in a
@@ -65,20 +66,15 @@ struct NestingScan {
     static let squareBracketBudget = 1 << 22
     /// Far from the depth that overflows the parser's stack (thousands)
     /// and from what real code writes (a few). Not from slow, though: in
-    /// an expression, `a<a<a…` parses in quadratic time, about a second at
-    /// 512 levels in a debug build, which the time limit covers.
+    /// an expression, generic arguments parse in quadratic time or worse,
+    /// up to tens of seconds at 512 levels in a debug build. The time limit
+    /// refuses such a file, and `ParseGate` the run's parses after it.
     static let angleBracketDepth = 512
     static let conditionalDepth = 512
     static let interpolationDepth = 512
     static let ternaryDepth = 512
     static let prefixKeywordDepth = 512
     static let functionTypeDepth = 512
-    /// The counted shapes, of every kind, that brackets' closes take back
-    /// in a file, in all: the scan's brackets aren't always the parser's,
-    /// so a close can take back shapes still on its stack. Real files take
-    /// back a few hundred at most; 2,048 more of the costliest, `? :`
-    /// operators, take under half the stack.
-    static let takeBackBudget = 2_048
 
     /// The first shape that goes past its limit in `source`, if one does.
     static func firstExcess(in source: String) -> Excess? {
@@ -117,6 +113,8 @@ struct NestingScanner {
     /// opening of each bracket still open, innermost last.
     var counts = RecursionCounts()
     var bases: [RecursionCounts] = []
+    /// Where in `bases` the `{` and interpolation levels are, innermost last.
+    var blockLevels: [Int] = []
     /// The shapes closes have taken back so far (`takeBackBudget`).
     var takenBack = 0
     /// The last token, but space and comments, and the one before it.

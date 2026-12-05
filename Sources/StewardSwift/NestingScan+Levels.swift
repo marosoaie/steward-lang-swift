@@ -12,6 +12,16 @@ enum LastToken {
     case other(UInt8)
 }
 
+extension NestingScan {
+    /// The counted shapes, of every kind, that brackets' closes take back
+    /// in a file, in all: the scan's brackets aren't always the parser's,
+    /// so a close can take back shapes still on its stack. Real files take
+    /// back a few hundred at most; 512 levels and 2,048 more of the
+    /// costliest, `<` in a type, take between a half and two thirds of the
+    /// stack in a debug build.
+    static let takeBackBudget = 2_048
+}
+
 /// The levels of brackets the counts go on through, and the statements
 /// that end them (see the counters in `NestingScan+Counters.swift`).
 extension NestingScanner {
@@ -55,6 +65,7 @@ extension NestingScanner {
         saved.mayBeTrailingClosure = takesMark && hasTokenOnLine(after: index)
         let isElse = if case .elseWord? = tokenBefore { true } else { false }
         saved.opensBlock = isBlock && (endsOperand || isElse) && saved.pendingMarks == 0
+        if isBlock || bracket == .interpolation { blockLevels.append(bases.count) }
         bases.append(saved)
         counts.pendingMarks = 0
     }
@@ -124,14 +135,14 @@ extension NestingScanner {
         case .parenthesis, .squareBracket:
             bases.last?.bracket == bracket ? bases.count - 1 : nil
         case .brace:
-            bases.lastIndex { $0.bracket == .brace || $0.bracket == .interpolation }
-                .flatMap { bases[$0].bracket == .brace ? $0 : nil }
+            blockLevels.last.flatMap { bases[$0].bracket == .brace ? $0 : nil }
         case .interpolation:
             bases.lastIndex { $0.bracket == .interpolation }
         }
         guard let closed else { return }
         let saved = bases[closed]
         bases.removeSubrange(closed...)
+        blockLevels.removeSubrange((blockLevels.lastIndex { $0 < closed }.map { $0 + 1 } ?? 0)...)
         let taken = counts.shapes(past: saved)
         if takenBack + taken <= NestingScan.takeBackBudget {
             takenBack += taken

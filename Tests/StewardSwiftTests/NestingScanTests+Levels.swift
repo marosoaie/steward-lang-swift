@@ -94,4 +94,18 @@ extension NestingScanTests {
     func comparisonsInBrackets(source: String) {
         #expect(NestingScan.firstExcess(in: source) == nil)
     }
+
+    // As `linear(unit:)`: a `}` that finds no level of its own, with no
+    // `{` open or an interpolation inside the last, mustn't search the
+    // levels open again each time.
+    @Test(
+        "the scan takes linear time on closers that find no level of their own",
+        .timeLimit(.minutes(5)),
+        arguments: ["", "let s = \"\\("]
+    )
+    func linearClosers(prefix: String) {
+        let source = prefix + String(repeating: "(", count: 125_000) + String(repeating: "}", count: 125_000)
+        let elapsed = ContinuousClock().measure { _ = NestingScan.firstExcess(in: source) }
+        #expect(elapsed < .seconds(30), "250 KB of `(` then `}` after \(prefix.debugDescription) took \(elapsed)")
+    }
 }

@@ -161,7 +161,8 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
 - **It can refuse honest source**, rarely: 513 comparisons at one level
   of brackets with no `{`, `}`, `;` or assignment between them there, or
   in brackets inside it once a file's closes have taken back 2,048
-  comparisons and other shapes, 513 lines in a row that each end in a
+  comparisons and other shapes, and so 513 keywords, as 257 lines of
+  `#expect(try await f())` hold; 513 lines in a row that each end in a
   regex literal holding a `?`, or a word it counts, as in
   `let r = /a ? b/`, a run of regex literals holding
   an unescaped `[`, a `/…/` literal followed on its line by `/*`,
