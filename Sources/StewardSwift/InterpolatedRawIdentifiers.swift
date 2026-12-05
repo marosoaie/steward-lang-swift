@@ -4,10 +4,12 @@ import SwiftSyntax
 /// code: it finds an interpolation's end by a scan that counts
 /// parentheses, reads quotes and comments, and knows no raw identifier.
 ///
-/// A name is read as the scan reads it from code. A regex literal before
-/// it in the interpolation can leave the scan inside a quote; where that
-/// could run past the literal's line, the regex-line check (`RegexLines`)
-/// refuses the source.
+/// Each name is judged on its own, and one that starts a comment or a raw
+/// string is refused even where that closes within it. A name is read as
+/// the scan reads it from code. A regex literal before it in the
+/// interpolation can leave the scan inside a quote; where that could run
+/// past the literal's line, the regex-line check (`RegexLines`) refuses
+/// the source.
 enum InterpolatedRawIdentifiers {
     /// The line of the first raw identifier among `nodes`, a tree's in
     /// order, that is inside a string's interpolation and whose text that

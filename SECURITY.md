@@ -78,10 +78,12 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   for an interpolation's end counts parentheses and reads strings and
   comments, and knows no raw identifier either, so one inside a string's
   interpolation whose text, read so, opens a parenthesis or a string it
-  doesn't close, closes a parenthesis it didn't open, or starts a
-  comment, an escape, or a raw or multi-line string, can end the string,
-  and what follows, elsewhere for a compiler than for the parser. Such a
-  source is refused; one whose parentheses and quotes pair up is read.
+  doesn't close, closes a parenthesis it didn't open, starts a comment
+  or a raw or multi-line string, or holds a backslash, can end the
+  string, and what follows, elsewhere for a compiler than for the
+  parser. Such a source is refused, each name judged on its own, even
+  where a comment or a raw string closes within it; one whose
+  parentheses and quotes pair up is read.
 - **It reads source that isn't valid Swift.** Truncated, mutated or
   damaged source is parsed with the parser's repairs, and
   `syntax.hasError` says so. That isn't a refusal.

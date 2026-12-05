@@ -53,6 +53,8 @@ struct InterpolatedRawIdentifiersTests {
         "let s = \"\\(`if`)\"\n",
         "func `a(b`() {}\nlet t = `a(b`\n",
         "let s = \"`a(b`\"\n",
+        // An unpaired name after an interpolation has closed.
+        "let s = \"\\(x)\" + `a(b`\nfunc `c)d`() {}\n",
         // A nested string's text that starts with a backtick, which isn't
         // a name.
         "func f(_ a: Bool) -> String {\n    \"\\(a ? \"`foo(` opens\" : \"none\")\"\n}\n",
@@ -67,7 +69,7 @@ struct InterpolatedRawIdentifiersTests {
 
     /// Sources with a raw identifier after a regex literal in the same
     /// interpolation, which this check reads as from code, and the
-    /// regex-line check refuses.
+    /// regex-line check refuses at the literal's line.
     static let afterRegex: [String] = [
         "#if compiler(>=99)\nlet s = \"\\(f(#/\"/#, `\"/*\"`))\"\n#endif\nclass Later {}\n"
             + "#if compiler(>=99)\n// */\n#endif\n",
@@ -79,7 +81,7 @@ struct InterpolatedRawIdentifiersTests {
 
     @Test("a raw identifier after a regex literal in its interpolation is refused", arguments: afterRegex)
     func refusesAfterRegex(source: String) {
-        #expect(throws: SwiftFile.Refusal.self) {
+        #expect(throws: SwiftFile.Refusal.regexFollowedAcrossLines(line: 2)) {
             try SwiftFile(source: source, path: "A.swift")
         }
     }
@@ -89,8 +91,8 @@ struct InterpolatedRawIdentifiersTests {
         #expect("\(SwiftFile.Refusal.rawIdentifierReadAsCode(line: 4))" == """
             Line 4 has a raw identifier in a string's interpolation whose text a compiler, finding the \
             interpolation's end, reads as code: it opens a parenthesis or a string it doesn't close, closes a \
-            parenthesis it didn't open, or starts a comment, an escape, or a raw or multi-line string, so the lines \
-            after it can't be read reliably. Rename it, or move it out of the string.
+            parenthesis it didn't open, starts a comment or a raw or multi-line string, or holds a backslash, so the \
+            lines after it can't be read reliably. Rename it, or move it out of the string.
             """)
     }
 }
