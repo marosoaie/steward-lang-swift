@@ -105,6 +105,16 @@ extension NestingScanTests {
         #expect(NestingScan.firstExcess(in: source)?.shape == shape)
     }
 
+    @Test(
+        "a line comment and an unterminated string end at a carriage return, as the lexer ends them",
+        arguments: ["// note\r", "let s = \"open\r"]
+    )
+    func carriageReturnEndsLine(start: String) {
+        // `[` counts only in the pass that follows literals and comments.
+        let source = start + "let x = " + Self.nested("[", "]", depth: 25)
+        #expect(NestingScan.firstExcess(in: source) == Excess(shape: .squareBrackets, line: 1))
+    }
+
     @Test("postfix operators before blocks, and trailing closures' labels, in short statements, pass")
     func honestLexemes() {
         let source = "func f() {\n"
