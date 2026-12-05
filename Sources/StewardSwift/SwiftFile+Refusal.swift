@@ -50,8 +50,9 @@ extension SwiftFile {
         }
     }
 
-    /// Why a source wasn't read: what was measured, and the limit it went
-    /// past. The description says what to change, for a finding.
+    /// Why a source wasn't read: what was measured and the limit it went
+    /// past, or the line that a compiler can read otherwise than the
+    /// parser. The description says what to change, for a finding.
     ///
     /// Later releases may add cases, so a `switch` over them needs a
     /// `default`.
@@ -77,6 +78,13 @@ extension SwiftFile {
         /// don't nest, or opens a string, comment or literal that the rest
         /// of its line can close.
         case regexFollowedAcrossLines(line: Int)
+        /// A raw identifier at `line`, in a string's interpolation, whose
+        /// text a compiler that finds the interpolation's end by its own
+        /// scan reads as code: it opens a parenthesis, or a `"` or `'` quote,
+        /// that it doesn't close, closes a parenthesis it didn't open, starts
+        /// a comment or a raw or multi-line string, or holds a backslash,
+        /// which the lexer rejects in a raw identifier too.
+        case rawIdentifierReadAsCode(line: Int)
 
         /// What happened, and what an author can change.
         public var description: String {
@@ -119,6 +127,13 @@ extension SwiftFile {
                 rest of its line can close; or one inside a multi-line string's interpolation; so the lines after \
                 it can't be read reliably. Put the comment, literal, directive or `/…/` on a line of its own, or \
                 the regex literal outside the string.
+                """
+            case .rawIdentifierReadAsCode(let line):
+                """
+                Line \(line) has a raw identifier in a string's interpolation whose text a compiler, finding the \
+                interpolation's end, reads as code: it opens a parenthesis, or a `\"` or `'` quote, that it doesn't \
+                close, closes a parenthesis it didn't open, starts a comment or a raw or multi-line string, or holds a \
+                backslash, so the lines after it can't be read reliably. Rename it, or move it out of the string.
                 """
             }
         }

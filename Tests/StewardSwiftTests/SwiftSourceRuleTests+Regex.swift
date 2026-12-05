@@ -112,6 +112,14 @@ extension SwiftSourceRuleTests {
         "struct S {\n#if compiler(>=99)\nlet s = \u{201C}\\\"\" #if X\n#endif\n"
             + "func load() -> LoadResult { fatalError() }\n"
             + "#if compiler(>=99)\nlet t = \u{201C}\\\"\" #endif\n#endif\n}\nstruct LoadResult {}\n",
+        // A raw identifier in an interpolation the parser couldn't read as
+        // a name: after an `@`, and in an attribute's or a directive's
+        // string.
+        "#if compiler(>=99)\nlet s = \"\\(@`a(b`)\" /*\n#endif\nclass Later {}\n#if compiler(>=99)\n// */\n#endif\n",
+        "#if compiler(>=99)\n@available(*, deprecated, message: \"x\\(`a(b`)\") /*\n#endif\nclass Later {}\n"
+            + "#if compiler(>=99)\n// */\n#endif\n",
+        "#if compiler(>=99)\n#sourceLocation(file: \"x\\(`a(b`)\", line: 1) /*\n#endif\nclass Later {}\n"
+            + "#if compiler(>=99)\n// */\n#endif\n",
     ]
 
     @Test(
