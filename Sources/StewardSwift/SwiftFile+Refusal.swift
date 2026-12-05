@@ -63,9 +63,9 @@ extension SwiftFile {
         case regexFollowedAcrossLines(line: Int)
         /// A raw identifier at `line`, in a string's interpolation, whose
         /// text a compiler that finds the interpolation's end by its own
-        /// scan reads as code, and doesn't leave as it found it: it opens a
-        /// parenthesis, a quote or a comment it doesn't close, or closes a
-        /// parenthesis it didn't open.
+        /// scan reads as code: it opens a parenthesis or a string it doesn't
+        /// close, closes a parenthesis it didn't open, or starts a comment,
+        /// an escape, or a raw or multi-line string.
         case rawIdentifierReadAsCode(line: Int)
 
         /// What happened, and what an author can change.
@@ -112,10 +112,10 @@ extension SwiftFile {
                 """
             case .rawIdentifierReadAsCode(let line):
                 """
-                Line \(line) has a raw identifier in a string's interpolation whose text, read as code, as a \
-                compiler finding the interpolation's end reads it, opens a parenthesis, a quote or a comment it \
-                doesn't close, or closes a parenthesis it didn't open, so the lines after it can't be read \
-                reliably. Rename it, or move it out of the string.
+                Line \(line) has a raw identifier in a string's interpolation whose text a compiler, finding the \
+                interpolation's end, reads as code: it opens a parenthesis or a string it doesn't close, closes a \
+                parenthesis it didn't open, or starts a comment, an escape, or a raw or multi-line string, so the \
+                lines after it can't be read reliably. Rename it, or move it out of the string.
                 """
             }
         }
