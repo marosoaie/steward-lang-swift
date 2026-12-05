@@ -18,16 +18,16 @@ extension NestingScanTests {
 
     /// `<` past the limit after brackets left open inside a block, with a
     /// closer in each that its own bracket didn't open, which the parser
-    /// skips; and past it inside a bracket opened in a `<`, after a `>`.
+    /// skips; past it inside a bracket opened in a `<`, after a `>`; and
+    /// past it around an interpolation that holds a `}`, which closes no
+    /// block outside it.
     static let mismatchedCloserCases: [String] = [
         "{" + String(repeating: "{(}", count: 513) + "}\nlet x = " + String(repeating: "A<@X(]) ", count: 513),
         "{" + String(repeating: "{(}", count: 513) + "}\nh(" + String(repeating: "A<@X(]) ", count: 513) + ")",
         "{" + String(repeating: "{(}", count: 513) + "}\nlet x = "
             + String(repeating: "A<@convention(]) ", count: 513),
         "\n" + "let x = " + String(repeating: "A<", count: 512) + "f(1 > 2, A<b)",
-        // Past the parser's limit of levels, a close takes back no `<`.
-        "let r = #/" + String(repeating: "(", count: 1_000) + "/#\nlet x = "
-            + String(repeating: "A<@X(#/)/#) ", count: 1_000),
+        "{\nlet x = " + String(repeating: "A<", count: 300) + "f(\"\\(a })\") " + String(repeating: "A<", count: 213),
     ]
 
     @Test("a closer counts only for its own bracket, and a `>` for a `<` at its level",
@@ -36,18 +36,58 @@ extension NestingScanTests {
         #expect(NestingScan.firstExcess(in: source) == Excess(shape: .angleBrackets, line: 2))
     }
 
+    /// Shapes counted in brackets whose closes take back more, in all,
+    /// than a file's budget, and the line where one goes past its limit.
+    static let takeBackCases: [(source: String, excess: Excess)] = [
+        (
+            String(repeating: "f(\n", count: 6) + "let x = "
+                + String(repeating: String(repeating: "A<@X() ", count: 511) + "A<@X(')') ", count: 6),
+            Excess(shape: .angleBrackets, line: 7)
+        ),
+        (
+            "let x = " + (0..<6).map { open in
+                "A<@X(#/(/#) " + String(repeating: "A<@X() ", count: 510 - open) + "A<@X(#/)/#) "
+            }.joined(),
+            Excess(shape: .angleBrackets, line: 1)
+        ),
+        (
+            "let r = #/" + String(repeating: "{", count: 6) + "/#\nlet x = "
+                + String(repeating: String(repeating: "A<@X() ", count: 511) + "A<@X(#/}/#) ", count: 6),
+            Excess(shape: .angleBrackets, line: 2)
+        ),
+        (
+            "let r = #/" + String(repeating: "(", count: NestingScan.takeBackBudget + 513) + "/#\nlet x = "
+                + String(repeating: "A<@X(#/)/#) ", count: NestingScan.takeBackBudget + 513),
+            Excess(shape: .angleBrackets, line: 2)
+        ),
+        (
+            String(repeating: "f(\n", count: 6) + "let x = "
+                + String(repeating: String(repeating: "a ? ", count: 512) + "')' ", count: 6) + "b",
+            Excess(shape: .conditionalOperators, line: 7)
+        ),
+    ]
+
+    @Test("what closes take back of the counted shapes is bounded in a file", arguments: takeBackCases)
+    func takeBackBudget(source: String, excess: Excess) {
+        #expect(NestingScan.firstExcess(in: source) == excess)
+    }
+
     @Test("`<` through brackets up to the limit pass")
     func angleBracketsThroughLevelsWithinLimit() {
         #expect(NestingScan.firstExcess(in: "let x = " + String(repeating: "A<@X(1 > 2) ", count: 512)) == nil)
     }
 
-    /// Comparisons in parentheses and brackets, which end with them.
+    /// Comparisons in parentheses and brackets, which end with them, and
+    /// brackets left open inside a block or an interpolation, which its
+    /// end closes.
     static let levelHonestCases: [String] = [
         "func f() {\n" + String(repeating: "    #expect(a < b)\n", count: 600) + "}\n",
         String(repeating: "print(a < b, [c < d])\n", count: 600),
         String(repeating: "[a < b]\n", count: 600),
         String(repeating: "\"\\(a < b)\"\n", count: 600),
         "let x = A<f(" + String(repeating: "a ? b, ", count: 600) + ")>\n",
+        "func f() {\n" + String(repeating: "    if a { print(\"(\") }\n", count: 600) + "}\n",
+        "func f() {\n" + String(repeating: "    #expect(a < b, \"\\(x[\"[\"])\")\n", count: 600) + "}\n",
     ]
 
     @Test("comparisons in brackets end with them", arguments: levelHonestCases)
