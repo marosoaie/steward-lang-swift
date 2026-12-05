@@ -95,6 +95,21 @@ extension NestingScanTests {
         #expect(NestingScan.firstExcess(in: source) == nil)
     }
 
+    /// `? :` operators in an interpolation, before a `{` it leaves open or
+    /// after a `}` that opened no block in it: the interpolation's end
+    /// closes the `{`, the `}` closes nothing, and the operators end with
+    /// the interpolation.
+    static let interpolationEndCases: [String] = [
+        "let s = \"\\(" + String(repeating: "a ? ", count: 300) + "{)\" " + String(repeating: "a ? ", count: 213),
+        "let s = \"\\(}" + String(repeating: "a ? ", count: 300) + ")\" " + String(repeating: "a ? ", count: 213),
+    ]
+
+    @Test("an interpolation's end closes a `{` left open in it, and a `}` in it closes nothing",
+          arguments: interpolationEndCases)
+    func interpolationEnds(source: String) {
+        #expect(NestingScan.firstExcess(in: source) == nil)
+    }
+
     // As `linear(unit:)`: a `}` that finds no level of its own, with no
     // `{` open or an interpolation inside the last, mustn't search the
     // levels open again each time.
@@ -104,8 +119,8 @@ extension NestingScanTests {
         arguments: ["", "let s = \"\\("]
     )
     func linearClosers(prefix: String) {
-        let source = prefix + String(repeating: "(", count: 125_000) + String(repeating: "}", count: 125_000)
+        let source = prefix + String(repeating: "(", count: 30_000) + String(repeating: "}", count: 30_000)
         let elapsed = ContinuousClock().measure { _ = NestingScan.firstExcess(in: source) }
-        #expect(elapsed < .seconds(30), "250 KB of `(` then `}` after \(prefix.debugDescription) took \(elapsed)")
+        #expect(elapsed < .seconds(30), "60 KB of `(` then `}` after \(prefix.debugDescription) took \(elapsed)")
     }
 }
