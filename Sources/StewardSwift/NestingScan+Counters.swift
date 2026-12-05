@@ -1,5 +1,6 @@
-/// The counts of the shapes the parser reads by recursing with no closing
-/// token of its own, at one level of brackets (see `NestingScan`).
+/// The counts of the shapes the parser reads by recursing, at one level of
+/// brackets (see `NestingScan`): those with no closing token of their own,
+/// and `<`, whose `>` needn't come.
 struct RecursionCounts {
     /// `? :` operators whose middle operand is still open.
     var ternaries = 0
@@ -10,6 +11,8 @@ struct RecursionCounts {
     var patternWords = 0
     /// `->` in a type that is still open.
     var functionTypes = 0
+    /// `<` that can open generic arguments, still open.
+    var angleBrackets = 0
     /// Whether the bracket this level opened with is a `{` that can be a
     /// statement's block and leaves no `if`, `switch` or `repeat` pending,
     /// so it can end the statement. One that leaves one pending, as an
@@ -23,9 +26,22 @@ struct RecursionCounts {
     /// could still be a trailing closure: a token stands after it on its
     /// line, and the parser tells by what follows its `}`.
     var mayBeTrailingClosure = false
+    /// The bracket this level opened with: a `)` or a `]` closes the level
+    /// only when it's its own kind.
+    var bracket: Bracket?
+
     /// Whether the bracket this level opened with is a `(` or a `[`, whose
     /// elements a comma ends.
-    var listsElements = false
+    var listsElements: Bool {
+        bracket == .parenthesis || bracket == .squareBracket
+    }
+
+    /// A bracket that opens a level.
+    enum Bracket {
+        case parenthesis, squareBracket, brace
+        /// A string's interpolation, from its `\(` to the `)` that balances it.
+        case interpolation
+    }
 }
 
 extension NestingScan {
@@ -81,12 +97,14 @@ extension NestingScan {
 
 /// The counters for the shapes the parser reads by recursing with no
 /// closing token of its own: `? :` operators, keywords that wrap what
-/// follows, `let` and `var` in patterns, and `->` function types.
+/// follows, `let` and `var` in patterns, and `->` function types; `<`,
+/// counted at its level too, is in `NestingScan.swift`.
 ///
 /// Each count goes on into a bracket opened inside it, since the parser's
 /// frames for it are still on the stack, and is back to what it was at the
-/// bracket's opening when the bracket closes. A reset takes a count back
-/// to the innermost bracket's.
+/// bracket's opening when the bracket closes, while the file's
+/// `NestingScan.takeBackBudget` lasts. A reset takes a count back to the
+/// innermost bracket's.
 extension NestingScanner {
     /// Whether `current`, the byte at the cursor, was taken here, and the
     /// shape it took past its limit, if one. A line break, a word, `?`, `:`,
@@ -167,14 +185,14 @@ extension NestingScanner {
 
     /// A `:`, which takes back a `? :` but for a label's, `isLabel`, after
     /// a block, as a trailing closure's; or a `,`, which ends an element of
-    /// a list and what nests in it, but not in a condition or generic
-    /// arguments.
+    /// a list and what nests in it, but not in a condition or in generic
+    /// arguments opened at its level.
     private mutating func scanColonOrComma(_ current: UInt8, isLabel: Bool) {
         if current == UInt8(ascii: ":") {
             if !isLabel {
                 counts.ternaries = Swift.max(base.ternaries, counts.ternaries - 1)
             }
-        } else if base.listsElements, counts.pendingMarks == 0, angleBrackets == 0 {
+        } else if base.listsElements, counts.pendingMarks == 0, counts.angleBrackets == base.angleBrackets {
             counts.ternaries = base.ternaries
             counts.keywords = base.keywords
             counts.functionTypes = base.functionTypes

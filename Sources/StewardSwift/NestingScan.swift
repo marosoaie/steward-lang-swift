@@ -9,14 +9,17 @@
 /// - Generic arguments (`A<A<…`, and comparisons the parser tries as
 ///   generic arguments), `#if` blocks and string interpolations recurse
 ///   without the parser's nesting limit: a few thousand levels overflow
-///   even a 64 MiB stack, and 100,000 interpolations exhaust memory.
+///   even a 64 MiB stack, and 100,000 interpolations exhaust memory. A
+///   `<` is counted at its level of brackets, as the shapes below are.
 /// - So do shapes with no closing token of their own: `? :` operators
 ///   nested in the middle operand (`a ? b ? … : … : …`), keywords that
 ///   wrap what follows (`try await …`, `if if …`, `else if` chains),
 ///   `let` and `var` in a pattern, and function types nested to the right
 ///   (`(A) -> (A) -> …`). Each is counted until what ends it, and goes on
 ///   into a bracket opened inside it, since the parser's frames for it are
-///   still on the stack (`NestingScanner`'s `RecursionCounts`).
+///   still on the stack (`NestingScanner`'s `RecursionCounts`). The
+///   bracket's close takes them, and `<`, back to its opening's, up to
+///   2,048 in a file in each pass (`takeBackBudget`).
 ///
 /// The scan reads the source twice. The first pass follows comments and
 /// string literals, so brackets in them don't count. It isn't a lexer,
@@ -36,14 +39,16 @@
 /// backstop for time; for stack and memory, nothing contains an overflow,
 /// so what the scan misses ends the run (SECURITY.md).
 ///
-/// It can also refuse honest source, rarely: 513 comparisons with no `{`,
-/// `}`, `;` or assignment between them (in one long test function, say),
-/// or a run of regex literals holding an unescaped `[`, each of which the
-/// first pass counts as left open; and, in the counters, an `else if`
-/// chain of more than 511 branches, a tuple of more than 512 function
-/// types, or, in the second pass, prose in a literal or a block comment
-/// that follows an unfinished `if` and holds more than 512 of the words
-/// they count.
+/// It can also refuse honest source, rarely: 513 comparisons at one level
+/// of brackets with no `{`, `}`, `;` or assignment between them there,
+/// or in brackets inside it once a file's closes have taken back 2,048
+/// comparisons and other shapes, and so 513 keywords, as 257 lines of
+/// `#expect(try await f())` hold; or a run of regex literals holding an
+/// unescaped `[`, each of which the first pass counts as left open; and,
+/// in the counters, an `else if` chain of more than 511 branches, a tuple
+/// of more than 512 function types, or, in the second pass, prose in a
+/// literal or a block comment that follows an unfinished `if` and holds
+/// more than 512 of the words they count.
 struct NestingScan {
     /// A shape the scan found nested too deeply, and the line where it
     /// went past its limit (`Shape` says what each one is).
@@ -61,8 +66,9 @@ struct NestingScan {
     static let squareBracketBudget = 1 << 22
     /// Far from the depth that overflows the parser's stack (thousands)
     /// and from what real code writes (a few). Not from slow, though: in
-    /// an expression, `a<a<a…` parses in quadratic time, about a second at
-    /// 512 levels in a debug build, which the time limit covers.
+    /// an expression, generic arguments parse in quadratic time or worse,
+    /// up to tens of seconds at 512 levels in a debug build. The time limit
+    /// refuses such a file, and `ParseGate` the run's parses after it.
     static let angleBracketDepth = 512
     static let conditionalDepth = 512
     static let interpolationDepth = 512
@@ -102,12 +108,15 @@ struct NestingScanner {
     private var interpolations = 0
     private var squareBrackets = 0
     private var squareBracketCost = 0
-    private(set) var angleBrackets = 0
     private var conditionals = 0
     /// The counts of the shapes with no closing token, and those at the
     /// opening of each bracket still open, innermost last.
     var counts = RecursionCounts()
     var bases: [RecursionCounts] = []
+    /// Where in `bases` the `{` and interpolation levels are, innermost last.
+    var blockLevels: [Int] = []
+    /// The shapes closes have taken back so far (`takeBackBudget`).
+    var takenBack = 0
     /// The last token, but space and comments, and the one before it.
     var lastToken: LastToken?
     var tokenBefore: LastToken?
@@ -198,30 +207,18 @@ struct NestingScanner {
         return nil
     }
 
-    /// A `{`, a `}` or a `;`, which generic arguments can't hold, so no
-    /// `<` before one is still open.
-    private mutating func scanBraceOrSemicolon(_ current: UInt8) {
-        angleBrackets = 0
-        switch current {
-        case UInt8(ascii: "{"): openLevel(isBlock: true)
-        case UInt8(ascii: "}"): closeLevel()
-        default: endStatement()
-        }
-        advance()
-    }
-
     /// A `(` or a `)`, which ends an interpolation when it balances its
     /// `\(`.
     private mutating func scanParenthesis(openParentheses: Int, isInterpolation: Bool) {
         if byte(at: 0) == UInt8(ascii: "(") {
-            openLevel(listsElements: true)
+            openLevel(.parenthesis)
             replaceTop(with: .code(openParentheses: openParentheses + 1, isInterpolation: isInterpolation))
         } else if isInterpolation && openParentheses == 0 {
-            closeLevel()
+            closeLevel(.interpolation)
             contexts.removeLast()
             interpolations -= 1
         } else {
-            closeLevel()
+            closeLevel(.parenthesis)
             let open = Swift.max(0, openParentheses - 1)
             replaceTop(with: .code(openParentheses: open, isInterpolation: isInterpolation))
         }
@@ -232,11 +229,11 @@ struct NestingScanner {
     private mutating func scanBracket(_ bracket: UInt8) -> NestingScan.Shape? {
         switch bracket {
         case UInt8(ascii: "["):
-            openLevel(listsElements: true)
+            openLevel(.squareBracket)
             advance()
             return openSquareBracket()
         case UInt8(ascii: "]"):
-            closeLevel()
+            closeLevel(.squareBracket)
             squareBrackets = Swift.max(0, squareBrackets - 1)
             advance()
         case UInt8(ascii: "<"):
@@ -244,7 +241,7 @@ struct NestingScanner {
         default:
             // `->` and `>=` don't close generic arguments.
             if index == 0 || bytes[index - 1] != UInt8(ascii: "-"), byte(at: 1) != UInt8(ascii: "=") {
-                angleBrackets = Swift.max(0, angleBrackets - 1)
+                counts.angleBrackets = Swift.max(base.angleBrackets, counts.angleBrackets - 1)
             }
             advance()
         }
@@ -272,7 +269,7 @@ struct NestingScanner {
     }
 
     private mutating func openInterpolation() -> NestingScan.Shape? {
-        openLevel()
+        openLevel(.interpolation)
         contexts.append(.code(openParentheses: 0, isInterpolation: true))
         interpolations += 1
         return interpolations > NestingScan.interpolationDepth ? .interpolation : nil
@@ -283,8 +280,8 @@ struct NestingScanner {
         let isOperator = isDoubled || (index > 0 && bytes[index - 1] == UInt8(ascii: "."))
         advance(by: isDoubled ? 2 : 1)
         guard !isOperator else { return nil }
-        angleBrackets += 1
-        return angleBrackets > NestingScan.angleBracketDepth ? .angleBrackets : nil
+        counts.angleBrackets += 1
+        return counts.angleBrackets > NestingScan.angleBracketDepth ? .angleBrackets : nil
     }
 
     private mutating func scanEquals() {
@@ -294,7 +291,7 @@ struct NestingScanner {
         let isPartOfOperator = byte(at: 1) == UInt8(ascii: "=")
             || [UInt8(ascii: "="), UInt8(ascii: "!"), UInt8(ascii: "<"), UInt8(ascii: ">")].contains(previous)
         if !isPartOfOperator {
-            angleBrackets = 0
+            counts.angleBrackets = base.angleBrackets
             endType()
         }
         advance(by: byte(at: 1) == UInt8(ascii: "=") ? 2 : 1)

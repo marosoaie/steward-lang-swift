@@ -12,6 +12,16 @@ enum LastToken {
     case other(UInt8)
 }
 
+extension NestingScan {
+    /// The counted shapes, of every kind, that brackets' closes take back
+    /// in a file, in all: the scan's brackets aren't always the parser's,
+    /// so a close can take back shapes still on its stack. Real files take
+    /// back a few hundred at most; 512 levels and 2,048 more of the
+    /// costliest shape alone, `<` in a type, take between a half and two
+    /// thirds of the stack in a debug build.
+    static let takeBackBudget = 2_048
+}
+
 /// The levels of brackets the counts go on through, and the statements
 /// that end them (see the counters in `NestingScan+Counters.swift`).
 extension NestingScanner {
@@ -20,17 +30,29 @@ extension NestingScanner {
         bases.last ?? RecursionCounts()
     }
 
+    /// A `{`, a `}` or a `;`, which generic arguments can't hold, so no
+    /// `<` before one at its level is still open.
+    mutating func scanBraceOrSemicolon(_ current: UInt8) {
+        counts.angleBrackets = base.angleBrackets
+        switch current {
+        case UInt8(ascii: "{"): openLevel(.brace)
+        case UInt8(ascii: "}"): closeLevel(.brace)
+        default: endStatement()
+        }
+        advance()
+    }
+
     /// A `(`, `[`, `{` or interpolation opens: the counts go on inside it.
-    /// `isBlock` says whether it's a `{`.
     ///
     /// A `{` that can be a block, after what can end an operand, a trailing
     /// closure's `}` among them, takes the innermost pending mark, as the
     /// parser gives an `if` its block; one after `else` takes none, since
     /// its `if` took one. After an operator, `(` or `,`, or a keyword that
     /// takes an operand, a `{` opens a closure, and takes none.
-    mutating func openLevel(isBlock: Bool = false, listsElements: Bool = false) {
+    mutating func openLevel(_ bracket: RecursionCounts.Bracket) {
+        let isBlock = bracket == .brace
         var saved = counts
-        saved.listsElements = listsElements
+        saved.bracket = bracket
         let endsOperand = switch tokenBefore {
         case .word(_, let endsOperand): endsOperand
         case .other(let byte):
@@ -43,6 +65,7 @@ extension NestingScanner {
         saved.mayBeTrailingClosure = takesMark && hasTokenOnLine(after: index)
         let isElse = if case .elseWord? = tokenBefore { true } else { false }
         saved.opensBlock = isBlock && (endsOperand || isElse) && saved.pendingMarks == 0
+        if isBlock || bracket == .interpolation { blockLevels.append(bases.count) }
         bases.append(saved)
         counts.pendingMarks = 0
     }
@@ -98,17 +121,39 @@ extension NestingScanner {
         return bytes[next] != UInt8(ascii: "\n") && bytes[next] != UInt8(ascii: "\r") && !isComment
     }
 
-    /// A bracket closes: the counts are back to its opening's. After a
+    /// A bracket closes: the counts are back to its opening's, while the
+    /// file's `NestingScan.takeBackBudget` lasts; past it, the shapes stay
+    /// as counted. A `)` or a `]` closes the innermost level only when its
+    /// own kind opened it, as the parser skips a stray one inside an
+    /// attribute's parentheses; a `}`, the innermost `{` in its
+    /// interpolation, and the `(` and `[` left open inside it; an
+    /// interpolation's `)`, the interpolation and all inside it. After a
     /// statement's block, the statement ends at a line that starts with a
     /// word but `else` or `where`.
-    mutating func closeLevel() {
-        if let saved = bases.popLast() {
-            counts = saved
-            followsBlock = saved.opensBlock
-            closedMayBeTrailingClosure = saved.mayBeTrailingClosure
-            counts.opensBlock = false
-            counts.mayBeTrailingClosure = false
+    mutating func closeLevel(_ bracket: RecursionCounts.Bracket) {
+        let closed: Int? = switch bracket {
+        case .parenthesis, .squareBracket:
+            bases.last?.bracket == bracket ? bases.count - 1 : nil
+        case .brace:
+            blockLevels.last.flatMap { bases[$0].bracket == .brace ? $0 : nil }
+        case .interpolation:
+            bases.lastIndex { $0.bracket == .interpolation }
         }
+        guard let closed else { return }
+        let saved = bases[closed]
+        bases.removeSubrange(closed...)
+        blockLevels.removeSubrange((blockLevels.lastIndex { $0 < closed }.map { $0 + 1 } ?? 0)...)
+        let taken = counts.shapes(past: saved)
+        if takenBack + taken <= NestingScan.takeBackBudget {
+            takenBack += taken
+            counts = saved
+        } else {
+            counts = saved.keepingShapes(of: counts)
+        }
+        followsBlock = saved.opensBlock
+        closedMayBeTrailingClosure = saved.mayBeTrailingClosure
+        counts.opensBlock = false
+        counts.mayBeTrailingClosure = false
     }
 
     /// A `;`, which ends a statement at this level.
@@ -199,5 +244,25 @@ extension NestingScanner {
         case .word(let holdsOpen, _): !holdsOpen
         case .elseWord, nil: false
         }
+    }
+}
+
+extension RecursionCounts {
+    /// How many more shapes these counts hold than `base`'s.
+    func shapes(past base: RecursionCounts) -> Int {
+        Swift.max(0, ternaries - base.ternaries) + Swift.max(0, keywords - base.keywords)
+            + Swift.max(0, patternWords - base.patternWords) + Swift.max(0, functionTypes - base.functionTypes)
+            + Swift.max(0, angleBrackets - base.angleBrackets)
+    }
+
+    /// These counts, with the shapes as `deeper` counts them.
+    func keepingShapes(of deeper: RecursionCounts) -> RecursionCounts {
+        var kept = self
+        kept.ternaries = deeper.ternaries
+        kept.keywords = deeper.keywords
+        kept.patternWords = deeper.patternWords
+        kept.functionTypes = deeper.functionTypes
+        kept.angleBrackets = deeper.angleBrackets
+        return kept
     }
 }
