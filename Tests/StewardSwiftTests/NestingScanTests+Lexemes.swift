@@ -106,13 +106,22 @@ extension NestingScanTests {
     }
 
     @Test(
-        "a line comment and an unterminated string end at a carriage return, as the lexer ends them",
-        arguments: ["// note\r", "let s = \"open\r"]
+        "a line comment and a single-line string end at a line end, escaped or not, as the lexer ends them",
+        arguments: [
+            "// note\r", "let s = \"open\r", "let s = #\"open\r", "let s = \"\\(\"open\r",
+            "let s = \"open\\\n", "let s = \"open\\\r", "let s = #\"open\\#\n",
+        ]
     )
-    func carriageReturnEndsLine(start: String) {
+    func lineEndEndsLine(start: String) {
         // `[` counts only in the pass that follows literals and comments.
         let source = start + "let x = " + Self.nested("[", "]", depth: 25)
-        #expect(NestingScan.firstExcess(in: source) == Excess(shape: .squareBrackets, line: 1))
+        #expect(NestingScan.firstExcess(in: source)?.shape == .squareBrackets)
+    }
+
+    @Test("a multi-line string goes on past a carriage return")
+    func multilineStringPastCarriageReturn() {
+        let source = "let s = \"\"\"\r" + Self.nested("[", "]", depth: 25) + "\r\"\"\"\n"
+        #expect(NestingScan.firstExcess(in: source) == nil)
     }
 
     @Test("postfix operators before blocks, and trailing closures' labels, in short statements, pass")

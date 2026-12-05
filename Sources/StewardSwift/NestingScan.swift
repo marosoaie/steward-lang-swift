@@ -377,14 +377,14 @@ struct NestingScanner {
                 advance(by: hashes + 2)
                 return openInterpolation()
             }
-            advance(by: hashes + 2)
+            let next = byte(at: hashes + 1)
+            advance(by: hashes + (next == UInt8(ascii: "\n") || next == UInt8(ascii: "\r") ? 1 : 2))
         case UInt8(ascii: "\"") where closesString(hashes: hashes, isMultiline: isMultiline):
             advance(by: (isMultiline ? 3 : 1) + hashes)
             contexts.removeLast()
             lastToken = .other(UInt8(ascii: "\""))
         case UInt8(ascii: "\n") where !isMultiline, UInt8(ascii: "\r") where !isMultiline:
-            // An unterminated single-line string ends at the line's end, as
-            // the parser recovers, a carriage return's too, as the lexer's.
+            // A single-line string ends at a line feed or a carriage return, escaped or not, as the lexer ends it.
             contexts.removeLast()
         default:
             advance()
