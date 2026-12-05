@@ -25,6 +25,20 @@ struct NestingScanTests {
         (nested("#if A\r", "#endif\r", depth: 513, inner: ""), Excess(shape: .conditionalCompilation, line: 1)),
         ("let x = " + nested("\"\\(", ")\"", depth: 513), Excess(shape: .interpolation, line: 1)),
         ("let x = " + nested("#\"\\#(", ")\"#", depth: 513), Excess(shape: .interpolation, line: 1)),
+        ("let x = " + nested("a ? ", " : a", depth: 513), Excess(shape: .conditionalOperators, line: 1)),
+        ("let x = " + nested("a\n? ", "\n: a", depth: 513), Excess(shape: .conditionalOperators, line: 514)),
+        ("let x = " + String(repeating: "try ", count: 513) + "f()", Excess(shape: .prefixKeywords, line: 1)),
+        ("let x = " + String(repeating: "try! await ", count: 257) + "f()", Excess(shape: .prefixKeywords, line: 1)),
+        ("let x = " + String(repeating: "consume /* c */ ", count: 513) + "a", Excess(shape: .prefixKeywords, line: 1)),
+        ("let x = " + String(repeating: "each\n", count: 513) + "a", Excess(shape: .prefixKeywords, line: 513)),
+        ("let x: " + String(repeating: "(A) -> ", count: 513) + "A", Excess(shape: .functionTypes, line: 1)),
+        ("if a {}" + String(repeating: " else if a {}", count: 513), Excess(shape: .prefixKeywords, line: 1)),
+        ("if a {\n}" + String(repeating: " else if a {\n}", count: 513), Excess(shape: .prefixKeywords, line: 513)),
+        // An `if` inside each block doesn't end the chain around it.
+        (
+            "if a { if b {} }" + String(repeating: " else if a { if b {} else if c {} }", count: 513),
+            Excess(shape: .prefixKeywords, line: 1)
+        ),
     ]
 
     static let withinLimitCases: [String] = [
@@ -32,6 +46,154 @@ struct NestingScanTests {
         "let x: " + nested("A<", ">", depth: 512, inner: "B"),
         nested("#if A\n", "#endif\n", depth: 512, inner: ""),
         "let x = " + nested("\"\\(", ")\"", depth: 512),
+        "let x = " + nested("a ? ", " : a", depth: 512),
+        "let x = " + String(repeating: "try ", count: 512) + "f()",
+        "let x: " + String(repeating: "(A) -> ", count: 512) + "A",
+        "if a {}" + String(repeating: " else if a {}", count: 511),
+    ]
+
+    /// Honest code with many of what the new counters count, none nested.
+    static let honestCases: [String] = [
+        // `?` that isn't an operator, and `? :` chained to the right.
+        String(repeating: "let x = a?.b ?? c; let y: Int? = try? f()\n", count: 600),
+        "let x = " + String(repeating: "a ? b : ", count: 600) + "c",
+        // Keywords on operands of their own, and words that hold them.
+        String(repeating: "let x = try await f()\n", count: 600),
+        String(repeating: "retry(awaiting: tryAgain, eachTime: copyAll)\n", count: 600),
+        // Arrows in many declarations, members and a tuple's elements.
+        "protocol P {\n" + String(repeating: "    func f(_ g: (Int) -> Int) -> Int\n", count: 600) + "}\n",
+        "struct S {\n" + String(repeating: "    let f: (Int) -> Int\n", count: 600) + "}\n",
+        // Many short chains.
+        String(repeating: "if a {} else if b {} else {}\nfoo()\n", count: 600),
+        "func f() {\n" + String(repeating: "    if a {} else if b {}\n", count: 600) + "}\n",
+        // Statements that end, with comments between them, and prose that
+        // holds the words.
+        "func f() {\n" + String(repeating: "    if a { b() }\n    // note\n", count: 600) + "}\n",
+        "func f() {\n" + String(repeating: "    if a { b() }\n    /* note */\n", count: 600) + "}\n",
+        "func f() {\n"
+            + String(repeating: "    if a {\n        b()\n    }\n\n    // Each copy, if any.\n", count: 600) + "}\n",
+        "struct S {\n"
+            + String(repeating: "    /// Each copy, if any, and each try.\n    func f() { if a {} }\n", count: 600)
+            + "}\n",
+        "func f() {\n" + String(repeating: "    guard let x = try? g() else { return }\n", count: 600) + "}\n",
+        "func f() {\n" + String(repeating: "    switch a { case b: c() default: d() }\n", count: 600) + "}\n",
+        // Placeholders in strings, statements after blocks that don't start
+        // with a word, a variable named like a keyword, and `??`.
+        "enum Q {\n" + String(repeating: "    static let q = \"SELECT a WHERE a = ? AND b = ?\"\n", count: 600) + "}\n",
+        "func f() {\n" + String(repeating: "    if v == nil { fail() }\n    #expect(x)\n", count: 600) + "}\n",
+        "func f() {\n    var copy = self\n" + String(repeating: "    copy.field = 1\n", count: 600) + "}\n",
+        String(repeating: "let x = a ?? b ?? c\nlet y = c ? a: b\n", count: 600),
+        // Tables of strings, one to a line, whose words the second pass reads.
+        "let tips = [\n" + String(repeating: "    \"Please try again\",\n", count: 600) + "]\n",
+        "let states = [\n" + String(repeating: "    \"idle -> running\",\n", count: 600) + "]\n",
+        "let prompts = [\n" + String(repeating: "    \"Voulez-vous continuer ?\",\n", count: 600) + "]\n",
+        // Blocks after a literal, a postfix operator, a generic type and a
+        // trailing closure, and a `repeat` loop, each ending its `if`.
+        "func f() {\n" + String(repeating: "    if a == 1 { g() }\n    if a == \"x\" { g() }\n", count: 600) + "}\n",
+        "func f() {\n"
+            + String(repeating: "    if a! == b { try g() }\n    if let b = a as? Int? { try g() }\n", count: 600)
+            + "}\n",
+        "func f() {\n    if x is Array<Int> { g() }\n" + String(repeating: "    try g()\n", count: 600) + "}\n",
+        "func f() {\n" + String(repeating: "    if xs.contains { $0 > 1 } { try g() }\n", count: 600) + "}\n",
+        "func f() {\n    repeat { n += 1 } while n < 3\n" + String(repeating: "    try g()\n", count: 600) + "}\n",
+        // Lines of arrows in a string, which the second pass reads as code.
+        "let edges = \"\"\"\n" + String(repeating: "A1 -> B\n", count: 600) + "\"\"\"\n",
+        "let rocks = \"\"\"\n" + String(repeating: "498,4 -> 498,6 -> 496,6\n", count: 600) + "\"\"\"\n",
+        // Raw identifiers, whose text is a name's.
+        String(repeating: "func `can't fail; won't throw: try if`() {}\n", count: 600),
+    ]
+
+    /// Shapes nested past their limits through brackets, lines and comments,
+    /// with the shape each is refused for.
+    static let carriedCases: [(String, NestingScan.Shape)] = [
+        ("let x = " + nested("a ? { ", " } : a", depth: 600), .conditionalOperators),
+        ("x = " + nested("a ? b = ", " : a", depth: 600), .conditionalOperators),
+        ("let x = " + nested("try f { ", " }", depth: 600), .prefixKeywords),
+        ("let x: " + nested("((A) -> ", ")", depth: 600, inner: "A"), .functionTypes),
+        ("let x = " + nested("if ", " {}", depth: 600), .prefixKeywords),
+        ("let x = " + nested("switch ", " {}", depth: 600), .prefixKeywords),
+        ("let x = " + String(repeating: "repeat a + ", count: 600) + "a", .prefixKeywords),
+        ("if case " + String(repeating: "let ", count: 600) + "x = y {}", .prefixKeywords),
+        (
+            "let x = " + String(repeating: String(repeating: "try ", count: 400) + "if a,\n", count: 2) + "a {} {}",
+            .prefixKeywords
+        ),
+        ("let x = " + String(repeating: "try\n// c\n", count: 600) + "a", .prefixKeywords),
+        // Spelled as the lexer reads them: a `?` bound to nothing before it,
+        // whatever follows; pattern words beyond `let` and `var`; space the
+        // lexer skips; and a declaration word that is a name.
+        (
+            "let x = " + String(repeating: "a ?", count: 600) + "a" + String(repeating: " :a", count: 600),
+            .conditionalOperators
+        ),
+        ("let x = " + nested("a ?\u{0B}", " : a", depth: 600), .conditionalOperators),
+        ("let x = " + nested("a/**/? ", " : a", depth: 600), .conditionalOperators),
+        ("for " + String(repeating: "inout ", count: 600) + "x in y {}", .prefixKeywords),
+        ("if case " + String(repeating: "borrowing ", count: 600) + "x = y {}", .prefixKeywords),
+        ("if case " + String(repeating: "let\u{0C}", count: 600) + "x = y {}", .prefixKeywords),
+        ("if case " + String(repeating: "let\u{0}", count: 600) + "x = y {}", .prefixKeywords),
+        ("let x = " + String(repeating: "try\u{A0}", count: 600) + "a", .prefixKeywords),
+        ("if case " + String(repeating: "let\u{2028}", count: 600) + "x = y {}", .prefixKeywords),
+        ("if a {}" + String(repeating: "\n\u{A0}else if a {}", count: 600), .prefixKeywords),
+        ("let x: " + String(repeating: "(A) -> A.init -> ", count: 600) + "A", .functionTypes),
+        ("let x: " + String(repeating: "@`var` (A) -> ", count: 600) + "A", .functionTypes),
+        // A line that goes on, a label's colon, an operator's dot, a block
+        // inside a condition, and a member's name after space.
+        (
+            "let x = " + String(repeating: "a ? b + b\nis T || ", count: 600) + "a"
+                + String(repeating: " : a", count: 600),
+            .conditionalOperators
+        ),
+        (
+            "let x = " + String(repeating: "a ? b as\nT ? ", count: 600) + "a"
+                + String(repeating: " : a : a", count: 600),
+            .conditionalOperators
+        ),
+        (
+            "let x = " + String(repeating: "a ? f {} x: {} + ", count: 600) + "a"
+                + String(repeating: " : a", count: 600),
+            .conditionalOperators
+        ),
+        ("let x = " + String(repeating: "if a...", count: 600) + nested("a {}", " {}", depth: 600), .prefixKeywords),
+        (
+            "let x = " + String(repeating: String(repeating: "if a == ", count: 400) + "if a {}\nas T == ", count: 2)
+                + "a" + String(repeating: " {}", count: 802),
+            .prefixKeywords
+        ),
+        ("let x: " + String(repeating: "(A) -> A. init -> ", count: 600) + "A", .functionTypes),
+        // `if`s still pending after an inner one's blocks, across a line
+        // that goes on or one the parser reads on from; blocks that are
+        // trailing closures; lines that go on with an arrow's effects; and
+        // raw identifiers, and a member's name after a comment.
+        (
+            "let x = " + String(repeating: String(repeating: "if ", count: 300) + "a {} else {}\nas T == ", count: 3)
+                + "a",
+            .prefixKeywords
+        ),
+        (
+            "let x = " + String(repeating: String(repeating: "if ", count: 300) + "a {} else {}\nfoo == ", count: 3)
+                + "a",
+            .prefixKeywords
+        ),
+        (
+            "let x = " + String(
+                repeating: String(repeating: "if ", count: 300) + String(repeating: "a {} == ", count: 300)
+                    + "a {} else {}\nfoo == ",
+                count: 3
+            ) + "a",
+            .prefixKeywords
+        ),
+        (
+            "let x = " + String(repeating: String(repeating: "a ? ", count: 300) + "a\nthrows -> ", count: 3) + "a",
+            .conditionalOperators
+        ),
+        ("let x = " + String(repeating: "`;` ? ", count: 600) + "a", .conditionalOperators),
+        ("let x = " + String(repeating: "`:` ? `:` ? ", count: 300) + "a", .conditionalOperators),
+        ("let x: " + String(repeating: "@`;` (A) -> ", count: 600) + "A", .functionTypes),
+        ("let x: " + String(repeating: "@`a let` (A) -> ", count: 600) + "A", .functionTypes),
+        ("let x: " + String(repeating: "(A) -> @A./**/let ", count: 600) + "A", .functionTypes),
+        // A comment's end unbinds the operator after it.
+        ("f(" + String(repeating: "if a/**/+ {\n}, ", count: 600), .prefixKeywords),
     ]
 
     static let commentAndStringCases: [String] = [
@@ -75,6 +237,16 @@ struct NestingScanTests {
         #expect(NestingScan.firstExcess(in: source) == nil)
     }
 
+    @Test("honest code with many of what the new counters count, none nested, passes", arguments: honestCases)
+    func honest(source: String) {
+        #expect(NestingScan.firstExcess(in: source) == nil)
+    }
+
+    @Test("shapes carried through brackets, lines and comments are counted", arguments: carriedCases)
+    func carried(source: String, shape: NestingScan.Shape) {
+        #expect(NestingScan.firstExcess(in: source)?.shape == shape)
+    }
+
     @Test("nested arrays are budgeted over the whole file")
     func squareBracketBudget() {
         let site = "let x = " + Self.nested("[", "]", depth: 16) + "\n"
@@ -105,6 +277,8 @@ struct NestingScanTests {
             // out of step for the rest of its line.
             "let r = /\"/; let x = " + nested("\"\\(", ")\"", depth: 513, inner: "1"),
             "let r = /\"/; let x: " + nested("A<", ">", depth: 513, inner: "B"),
+            "let r = /\"/; let x = " + nested("a ? ", " : a", depth: 513),
+            "let r = /\"/; let x = " + String(repeating: "try ", count: 513) + "f()",
         ]
     )
     func hiddenByLiterals(source: String) {
@@ -129,7 +303,7 @@ struct NestingScanTests {
         // runner the test has reported 149 s, nearly all of it waiting for
         // threads.
         .timeLimit(.minutes(5)),
-        arguments: ["#", "\"", "/*", "\\(", "<", "[]", "\"\\(", "#\"", "\n#if A"]
+        arguments: ["#", "\"", "/*", "\\(", "<", "[]", "\"\\(", "#\"", "\n#if A", "\u{201C}a "]
     )
     func linear(unit: String) {
         let source = String(repeating: unit, count: 250_000 / unit.utf8.count)

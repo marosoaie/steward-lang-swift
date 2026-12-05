@@ -31,8 +31,10 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
 ## What SwiftFile does
 
 - **It refuses what it can't read safely.** A scan of the bytes, before
-  parsing, refuses a source that nests `[`, `<`, `#if` or interpolations
-  past fixed limits. After parsing, a source that went past the parser's
+  parsing, refuses a source that nests `[`, `<`, `#if`, interpolations,
+  `? :` operators, keywords that wrap what follows (`try`, `await`, `if`,
+  `switch` and the like), `let` and `var` in a pattern, or `->` function
+  types past fixed limits. After parsing, a source that went past the parser's
   nesting limit is refused, since the parser leaves the rest of such a
   file unread, and so is a tree deeper than 512 levels, so that a rule's
   own recursive walk has the stack for it on any thread. A parse
@@ -137,10 +139,10 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   was cancelled or timed out or the token can't write, as on a fork's
   pull request; before it, an earlier push's summary stayed as it was,
   and a first push got none. The log's last "checking" line names the
-  rule and the file. The containment is
-  parsing in a process of its own, which needs a hook in Steward;
-  whether rules that read pull requests' files wait for it is the
-  maintainer's call.
+  rule and the file. The parse runs in the Dangerfile's own process, and
+  nothing there contains a stack overflow: the scan is the only guard,
+  by the maintainer's choice, so a source that puts it out of step, or
+  nests a shape it doesn't count, can still end the run.
 - **A rule's check has no time limit.** A hostile file can make a check
   that's slower than linear take long, and the job then runs to the
   workflow's limit: six hours unless the workflow sets `timeout-minutes`.
@@ -168,10 +170,16 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   closing slash follows an escaped one, as in `/https:\/\//`, with code
   after it on its line, one in a string's interpolation whose
   parentheses don't balance, as in `"\(s.contains(/\(/))"`, a `#/…/#`
-  one inside a multi-line string's interpolation, and a version block
-  with syntax errors and a line such as
-  `let half = total/2 /* rounds down */` in it. A refusal fails the
-  rule, so please report one as an ordinary bug.
+  one inside a multi-line string's interpolation, a version block with
+  syntax errors and a line such as `let half = total/2 /* rounds down */`
+  in it, an `else if` chain of more than 511 branches, a tuple of more
+  than 512 function types, 513 `let` or `var` in a row, or, since one
+  pass reads literals and comments as code, more than 512 of the words
+  it counts in a multi-line string or a block comment that follows an
+  `if`, `switch` or `repeat` whose block hasn't opened, or that follow
+  one whose `{` comes right after an operator, as in `Foo<T>{`, where a
+  closure could start. A refusal fails the rule, so please report one as
+  an ordinary bug.
 - **A `/…/` literal's own line, in Swift 5 mode.** The regex-line
   refusal covers the lines after such a literal, not its own. A target
   built in the Swift 5 language mode without bare-slash regex literals

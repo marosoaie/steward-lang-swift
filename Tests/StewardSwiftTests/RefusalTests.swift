@@ -28,6 +28,25 @@ struct RefusalTests {
             "let x = " + nested("\"\\(", ")\"", depth: 600, inner: "1"),
             .nestingTooDeep(.interpolation, line: 1, limit: 512)
         ),
+        // Without their counters, these would be read and refused only
+        // after the parse, as too deep a tree: at a few thousand levels,
+        // they overflow the parse's stack first.
+        (
+            "let a = true\nlet x = " + nested("a ? ", " : a", depth: 600, inner: "a"),
+            .nestingTooDeep(.conditionalOperators, line: 2, limit: 512)
+        ),
+        (
+            "func f() throws -> Int { 1 }\nlet x = " + String(repeating: "try ", count: 600) + "f()",
+            .nestingTooDeep(.prefixKeywords, line: 2, limit: 512)
+        ),
+        (
+            "typealias A = Int\nlet x: " + String(repeating: "(A) -> ", count: 600) + "A",
+            .nestingTooDeep(.functionTypes, line: 2, limit: 512)
+        ),
+        (
+            "let a = true\nif a {}" + String(repeating: " else if a {}", count: 600),
+            .nestingTooDeep(.prefixKeywords, line: 2, limit: 512)
+        ),
     ]
 
     @Test("a shape nested past its limit is refused before parsing, with its line and limit", arguments: shapes)
@@ -86,6 +105,9 @@ struct RefusalTests {
         arguments: [
             (Refusal.nestingTooDeep(.squareBrackets, line: 7, limit: 1 << 22), "Line 7 nests `[` too deeply"),
             (.nestingTooDeep(.angleBrackets, line: 3, limit: 512), "Line 3 goes past 512 unclosed `<`"),
+            (.nestingTooDeep(.conditionalOperators, line: 3, limit: 512), "past 512 nested `? :` operators"),
+            (.nestingTooDeep(.prefixKeywords, line: 3, limit: 512), "past 512 nested keywords such as `try`"),
+            (.nestingTooDeep(.functionTypes, line: 3, limit: 512), "past 512 nested `->` function types"),
             (.syntaxTreeTooDeep(depth: 600, limit: 512), "600 levels deep, past the 512"),
             (.nestedPastParserLimit(limit: 256), "more than 256 levels deep"),
             (.timedOut(limit: .seconds(52)), "didn't finish within 52 s"),
