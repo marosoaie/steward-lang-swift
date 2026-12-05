@@ -377,8 +377,8 @@ struct NestingScanner {
                 advance(by: hashes + 2)
                 return openInterpolation()
             }
-            let next = byte(at: hashes + 1)
-            advance(by: hashes + (next == UInt8(ascii: "\n") || next == UInt8(ascii: "\r") ? 1 : 2))
+            // A `\` leaves a line end after it, which ends a single-line string, as the lexer does.
+            advance(by: hashes + ([UInt8(ascii: "\n"), UInt8(ascii: "\r")].contains(byte(at: hashes + 1) ?? 0) ? 1 : 2))
         case UInt8(ascii: "\"") where closesString(hashes: hashes, isMultiline: isMultiline):
             advance(by: (isMultiline ? 3 : 1) + hashes)
             contexts.removeLast()
