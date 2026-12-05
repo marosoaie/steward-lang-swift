@@ -76,7 +76,8 @@ extension NestingScanner {
             if NestingScan.operatorBytes.contains(bytes[start - 1]) {
                 start -= 1
             } else if let character = nonASCIICharacter(endingAt: start),
-                      [.operatorCharacter, .mark].contains(character.kind) {
+                      [.operatorCharacter, .mark].contains(character.kind)
+                        || isIdeographicOperatorPart(at: character.start) {
                 start = character.start
             } else {
                 return true

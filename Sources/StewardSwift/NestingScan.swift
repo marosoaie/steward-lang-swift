@@ -279,9 +279,9 @@ struct NestingScanner {
     }
 
     private mutating func scanLessThan() -> NestingScan.Shape? {
-        let isOperator = byte(at: 1) == UInt8(ascii: "<") || byte(at: 1) == UInt8(ascii: "=")
-            || (index > 0 && bytes[index - 1] == UInt8(ascii: "."))
-        advance(by: isOperator ? 2 : 1)
+        let isDoubled = byte(at: 1) == UInt8(ascii: "<") || byte(at: 1) == UInt8(ascii: "=")
+        let isOperator = isDoubled || (index > 0 && bytes[index - 1] == UInt8(ascii: "."))
+        advance(by: isDoubled ? 2 : 1)
         guard !isOperator else { return nil }
         angleBrackets += 1
         return angleBrackets > NestingScan.angleBracketDepth ? .angleBrackets : nil

@@ -143,6 +143,7 @@ extension NestingScanner {
         switch base.kind {
         case .name:
             return !bytes[base.start...].starts(with: [0xE2, 0x80, 0x9C])
+                && !(isIdeographicOperatorPart(at: base.start) && continuesOperator(endingAt: end))
         case .trivia:
             return hasMarks
         case .operatorCharacter, .mark:
@@ -174,7 +175,9 @@ extension NestingScanner {
     mutating func scanNonASCII() -> Bool {
         let character = NonASCIICharacter.read(in: bytes, at: index)
         let isGlued = index > 0 && !bytes[index - 1].isSpace
-        switch character.kind {
+        let isOperatorPart = character.kind == .operatorCharacter
+            || isGlued && isIdeographicOperatorPart(at: index) && joinsOperatorBefore
+        switch isOperatorPart ? .operatorCharacter : character.kind {
         case .operatorCharacter:
             endStatements(before: UInt8(ascii: "+"), startsComment: false)
             counts.patternWords = base.patternWords
@@ -205,6 +208,47 @@ extension NestingScanner {
         }
         advance(by: character.length)
         return true
+    }
+
+    /// Whether one of U+3021 to U+302F starts at `position`: the lexer
+    /// reads one as a name's at a token's start, and as an operator's
+    /// after one.
+    func isIdeographicOperatorPart(at position: Int) -> Bool {
+        position + 2 < bytes.count && bytes[position] == 0xE3 && bytes[position + 1] == 0x80
+            && (0xA1...0xAF).contains(bytes[position + 2])
+    }
+
+    /// Whether the characters that end at `end` are an operator's, as the
+    /// lexer reads them: an operator's character, with marks and U+3021 to
+    /// U+302F after it.
+    func continuesOperator(endingAt end: Int) -> Bool {
+        var start = end
+        // Imperative: back over what an operator goes on with, a character
+        // at a time.
+        while let character = nonASCIICharacter(endingAt: start),
+              character.kind == .mark || isIdeographicOperatorPart(at: character.start) {
+            start = character.start
+        }
+        guard start > 0 else { return false }
+        guard bytes[start - 1] >= 0x80 else { return NestingScan.operatorBytes.contains(bytes[start - 1]) }
+        return nonASCIICharacter(endingAt: start)?.kind == .operatorCharacter
+    }
+
+    /// Whether a character at the cursor, glued to what's before it, goes
+    /// on an operator: right after an operator's character but a comment's
+    /// end, or after a mark or one of U+3021 to U+302F that went on one.
+    private var joinsOperatorBefore: Bool {
+        let previous = bytes[index - 1]
+        let endsComment = previous == UInt8(ascii: "/") && index > 1 && bytes[index - 2] == UInt8(ascii: "*")
+        guard previous >= 0x80 else { return NestingScan.operatorBytes.contains(previous) && !endsComment }
+        guard let character = nonASCIICharacter(endingAt: index) else { return false }
+        let followsOperator = if case .other(let byte)? = lastToken {
+            NestingScan.operatorBytes.contains(byte)
+        } else {
+            false
+        }
+        return character.kind == .operatorCharacter
+            || (character.kind == .mark || isIdeographicOperatorPart(at: character.start)) && followsOperator
     }
 
     /// Whether a byte order mark, U+FEFF, starts at `position`.

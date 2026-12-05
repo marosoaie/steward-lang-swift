@@ -58,6 +58,15 @@ extension NestingScanTests {
         (casts("1_.5\u{FEFF}as\nDouble"), .conditionalOperators),
         ("let a = true\nlet v = " + String(repeating: ".\u{D7}.if ", count: 600) + "a", .prefixKeywords),
         ("let a = true\nlet v = " + String(repeating: ".\u{301}.if ", count: 600) + "a", .prefixKeywords),
+        // A `<` after a `.` is an operator's alone; and U+3021 to U+302F go
+        // on an operator they're glued to.
+        ("let a = true, v = 1\nlet r = " + String(repeating: "..<if ", count: 600) + "a { 1 } else { 2 }\n",
+         .prefixKeywords),
+        ("let a = true, v = 1\nlet r = " + String(repeating: ".<if ", count: 600) + "a { 1 } else { 2 }\n",
+         .prefixKeywords),
+        (casts("0..<1.5as\nDouble"), .conditionalOperators),
+        ("let a = true\nlet r = " + String(repeating: "+\u{3021}if ", count: 600) + "a {}\n", .prefixKeywords),
+        ("let a = true\nlet r = " + String(repeating: ".\u{3021}.if ", count: 600) + "a {}\n", .prefixKeywords),
         // A name or an integer takes a word glued to it, across a byte
         // order mark too.
         (arrows(" -> x1\u{FEFF}func"), .functionTypes),
