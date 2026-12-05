@@ -10,6 +10,8 @@ struct RecursionCounts {
     var patternWords = 0
     /// `->` in a type that is still open.
     var functionTypes = 0
+    /// `<` that can open generic arguments, still open.
+    var angleBrackets = 0
     /// Whether the bracket this level opened with is a `{` that can be a
     /// statement's block and leaves no `if`, `switch` or `repeat` pending,
     /// so it can end the statement. One that leaves one pending, as an
@@ -174,7 +176,7 @@ extension NestingScanner {
             if !isLabel {
                 counts.ternaries = Swift.max(base.ternaries, counts.ternaries - 1)
             }
-        } else if base.listsElements, counts.pendingMarks == 0, angleBrackets == 0 {
+        } else if base.listsElements, counts.pendingMarks == 0, counts.angleBrackets == base.angleBrackets {
             counts.ternaries = base.ternaries
             counts.keywords = base.keywords
             counts.functionTypes = base.functionTypes

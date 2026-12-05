@@ -9,7 +9,8 @@
 /// - Generic arguments (`A<A<…`, and comparisons the parser tries as
 ///   generic arguments), `#if` blocks and string interpolations recurse
 ///   without the parser's nesting limit: a few thousand levels overflow
-///   even a 64 MiB stack, and 100,000 interpolations exhaust memory.
+///   even a 64 MiB stack, and 100,000 interpolations exhaust memory. A
+///   `<` is counted at its level of brackets, as the shapes below are.
 /// - So do shapes with no closing token of their own: `? :` operators
 ///   nested in the middle operand (`a ? b ? … : … : …`), keywords that
 ///   wrap what follows (`try await …`, `if if …`, `else if` chains),
@@ -102,7 +103,6 @@ struct NestingScanner {
     private var interpolations = 0
     private var squareBrackets = 0
     private var squareBracketCost = 0
-    private(set) var angleBrackets = 0
     private var conditionals = 0
     /// The counts of the shapes with no closing token, and those at the
     /// opening of each bracket still open, innermost last.
@@ -199,9 +199,9 @@ struct NestingScanner {
     }
 
     /// A `{`, a `}` or a `;`, which generic arguments can't hold, so no
-    /// `<` before one is still open.
+    /// `<` before one at its level is still open.
     private mutating func scanBraceOrSemicolon(_ current: UInt8) {
-        angleBrackets = 0
+        counts.angleBrackets = base.angleBrackets
         switch current {
         case UInt8(ascii: "{"): openLevel(isBlock: true)
         case UInt8(ascii: "}"): closeLevel()
@@ -244,7 +244,7 @@ struct NestingScanner {
         default:
             // `->` and `>=` don't close generic arguments.
             if index == 0 || bytes[index - 1] != UInt8(ascii: "-"), byte(at: 1) != UInt8(ascii: "=") {
-                angleBrackets = Swift.max(0, angleBrackets - 1)
+                counts.angleBrackets = Swift.max(base.angleBrackets, counts.angleBrackets - 1)
             }
             advance()
         }
@@ -283,8 +283,8 @@ struct NestingScanner {
         let isOperator = isDoubled || (index > 0 && bytes[index - 1] == UInt8(ascii: "."))
         advance(by: isDoubled ? 2 : 1)
         guard !isOperator else { return nil }
-        angleBrackets += 1
-        return angleBrackets > NestingScan.angleBracketDepth ? .angleBrackets : nil
+        counts.angleBrackets += 1
+        return counts.angleBrackets > NestingScan.angleBracketDepth ? .angleBrackets : nil
     }
 
     private mutating func scanEquals() {
@@ -294,7 +294,7 @@ struct NestingScanner {
         let isPartOfOperator = byte(at: 1) == UInt8(ascii: "=")
             || [UInt8(ascii: "="), UInt8(ascii: "!"), UInt8(ascii: "<"), UInt8(ascii: ">")].contains(previous)
         if !isPartOfOperator {
-            angleBrackets = 0
+            counts.angleBrackets = base.angleBrackets
             endType()
         }
         advance(by: byte(at: 1) == UInt8(ascii: "=") ? 2 : 1)
