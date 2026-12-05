@@ -34,7 +34,8 @@ enum RegexLines {
     /// A literal, where its text ends, and the end of its line: nil for a
     /// source that ends on its line, which has no line after it.
     private struct Span {
-        var regex: RegexLiteralExprSyntax
+        /// The literal's opening slash.
+        var regex: Syntax
         var start: Int
         var textEnd: Int
         var end: Int?
@@ -67,7 +68,7 @@ enum RegexLines {
     /// when there's none. A line ends at a line feed or a carriage return,
     /// as the parser and compilers end one.
     static func firstFollowedAcrossLines(in nodes: [Syntax], source: String, lines: SourceLines) -> Int? {
-        let regexes = nodes.compactMap { $0.as(RegexLiteralExprSyntax.self) }.filter { $0.openingPounds == nil }
+        let regexes = bareLiterals(in: nodes.compactMap { $0.as(TokenSyntax.self) })
         guard !regexes.isEmpty else { return nil }
         let bytes = Array(source.utf8)
         let lineEnds = bytes.indices.filter { bytes[$0] == UInt8(ascii: "\n") || bytes[$0] == UInt8(ascii: "\r") }
@@ -79,13 +80,13 @@ enum RegexLines {
         let directives = bytes.indices.filter {
             bytes[$0] == UInt8(ascii: "#") && isDirective(bytes[($0 + 1)...])
         }
-        let spans = regexes.map { regex in
-            let start = regex.positionAfterSkippingLeadingTrivia.utf8Offset
+        let spans = regexes.map { opening, closing in
+            let start = opening.positionAfterSkippingLeadingTrivia.utf8Offset
             let next = firstIndex(in: lineEnds) { $0 >= start }
             return Span(
-                regex: regex,
+                regex: Syntax(opening),
                 start: start,
-                textEnd: regex.endPositionBeforeTrailingTrivia.utf8Offset,
+                textEnd: closing.endPositionBeforeTrailingTrivia.utf8Offset,
                 end: next < lineEnds.count ? lineEnds[next] : nil
             )
         }
@@ -93,7 +94,7 @@ enum RegexLines {
         // one's span holds the others': only it is scanned, so each line is
         // scanned once.
         let firsts = spans.indices.filter { $0 == 0 || spans[$0 - 1].end != spans[$0].end }.map { spans[$0] }
-        let refused = regexes.filter(isInMultilineInterpolation) + firsts.filter { span in
+        let refused = spans.map(\.regex).filter(isInMultilineInterpolation) + firsts.filter { span in
             span.end.map { opensAcrossLines(bytes[span.start..<$0]) } ?? false
         }
         .map(\.regex)
@@ -104,11 +105,28 @@ enum RegexLines {
         return refused.map { lines.line(of: $0) }.min()
     }
 
+    /// The bare-slash literals among `tokens`, a tree's tokens in source
+    /// order, by their opening slash and their last token: a `/` the lexer
+    /// read as a regex's opening, a pattern after it and no `#` before it,
+    /// through the `/` that closes it. Tokens tell them, so a literal the
+    /// parser left as text it couldn't place counts as one it placed.
+    private static func bareLiterals(in tokens: [TokenSyntax]) -> [(TokenSyntax, TokenSyntax)] {
+        tokens.indices.compactMap { index in
+            guard tokens[index].tokenKind == .regexSlash, index + 1 < tokens.count,
+                  case .regexLiteralPattern = tokens[index + 1].tokenKind
+            else { return nil }
+            if index > 0, case .regexPoundDelimiter = tokens[index - 1].tokenKind { return nil }
+            let closing = index + 2 < tokens.count && tokens[index + 2].tokenKind == .regexSlash
+                ? tokens[index + 2] : tokens[index + 1]
+            return (tokens[index], closing)
+        }
+    }
+
     /// Whether `regex` is inside an interpolation of a multi-line string,
     /// at any depth: one walk of its ancestors, which the tree's depth
     /// limit bounds. An interpolation's string is its segment list's
     /// parent.
-    private static func isInMultilineInterpolation(_ regex: RegexLiteralExprSyntax) -> Bool {
+    private static func isInMultilineInterpolation(_ regex: Syntax) -> Bool {
         regex.ancestors.contains { node in
             node.is(ExpressionSegmentSyntax.self)
                 && node.parent?.parent?.as(StringLiteralExprSyntax.self)?.openingQuote.tokenKind

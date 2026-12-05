@@ -111,6 +111,16 @@ struct RegexLinesTests {
             2
         ),
         ("#if compiler(>=99)\nlet r = /'/; #endif // '\nclass Loose {}\n#endif\n", 2),
+        // A literal the parser leaves as text it couldn't place, where a
+        // declaration's name or a directive's argument should be.
+        ("#if compiler(>=99)\nfunc f(/a\"/) /* \"\n#endif\nclass Later {}\n#if compiler(>=99)\n// */\n#endif\n", 2),
+        ("#if compiler(>=99)\nstruct /a\"/ /* \"\n#endif\nclass Later {}\n#if compiler(>=99)\n// */\n#endif\n", 2),
+        ("#if compiler(>=99)\nextension /a\"/ /* \"\n#endif\nclass Later {}\n#if compiler(>=99)\n// */\n#endif\n", 2),
+        (
+            "#if compiler(>=99)\n#sourceLocation(file: /a\"/ /* \"\n#endif\nclass Later {}\n#if compiler(>=99)\n"
+                + "// */\n#endif\n",
+            2
+        ),
         // Conservatively, an escaped `/` before the closing one, read as a
         // comment, with code after it.
         ("if s.contains(/https:\\/\\//) { return true }\n", 1),
