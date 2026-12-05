@@ -102,7 +102,7 @@ struct NestingScanner {
     private var interpolations = 0
     private var squareBrackets = 0
     private var squareBracketCost = 0
-    private var angleBrackets = 0
+    private(set) var angleBrackets = 0
     private var conditionals = 0
     /// The counts of the shapes with no closing token, and those at the
     /// opening of each bracket still open, innermost last.
@@ -118,6 +118,9 @@ struct NestingScanner {
     /// come since, with only space and comments.
     var followsBlock = false
     var followsBlockLine = false
+    /// Whether the last word came right after a `}`, as a trailing
+    /// closure's label does.
+    var wordFollowsBlock = false
 
     init(bytes: [UInt8], followsLiterals: Bool) {
         self.bytes = bytes
@@ -203,7 +206,7 @@ struct NestingScanner {
     /// `\(`.
     private mutating func scanParenthesis(openParentheses: Int, isInterpolation: Bool) {
         if byte(at: 0) == UInt8(ascii: "(") {
-            openLevel()
+            openLevel(listsElements: true)
             replaceTop(with: .code(openParentheses: openParentheses + 1, isInterpolation: isInterpolation))
         } else if isInterpolation && openParentheses == 0 {
             closeLevel()
@@ -221,7 +224,7 @@ struct NestingScanner {
     private mutating func scanBracket(_ bracket: UInt8) -> NestingScan.Shape? {
         switch bracket {
         case UInt8(ascii: "["):
-            openLevel()
+            openLevel(listsElements: true)
             advance()
             return openSquareBracket()
         case UInt8(ascii: "]"):

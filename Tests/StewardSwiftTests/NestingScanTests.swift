@@ -83,6 +83,10 @@ struct NestingScanTests {
         "func f() {\n" + String(repeating: "    if v == nil { fail() }\n    #expect(x)\n", count: 600) + "}\n",
         "func f() {\n    var copy = self\n" + String(repeating: "    copy.field = 1\n", count: 600) + "}\n",
         String(repeating: "let x = a ?? b ?? c\nlet y = c ? a: b\n", count: 600),
+        // Tables of strings, one to a line, whose words the second pass reads.
+        "let tips = [\n" + String(repeating: "    \"Please try again\",\n", count: 600) + "]\n",
+        "let states = [\n" + String(repeating: "    \"idle -> running\",\n", count: 600) + "]\n",
+        "let prompts = [\n" + String(repeating: "    \"Voulez-vous continuer ?\",\n", count: 600) + "]\n",
     ]
 
     /// Shapes nested past their limits through brackets, lines and comments,
@@ -119,6 +123,30 @@ struct NestingScanTests {
         ("if a {}" + String(repeating: "\n\u{A0}else if a {}", count: 600), .prefixKeywords),
         ("let x: " + String(repeating: "(A) -> A.init -> ", count: 600) + "A", .functionTypes),
         ("let x: " + String(repeating: "@`var` (A) -> ", count: 600) + "A", .functionTypes),
+        // A line that goes on, a label's colon, an operator's dot, a block
+        // inside a condition, and a member's name after space.
+        (
+            "let x = " + String(repeating: "a ? b + b\nis T || ", count: 600) + "a"
+                + String(repeating: " : a", count: 600),
+            .conditionalOperators
+        ),
+        (
+            "let x = " + String(repeating: "a ? b as\nT ? ", count: 600) + "a"
+                + String(repeating: " : a : a", count: 600),
+            .conditionalOperators
+        ),
+        (
+            "let x = " + String(repeating: "a ? f {} x: {} + ", count: 600) + "a"
+                + String(repeating: " : a", count: 600),
+            .conditionalOperators
+        ),
+        ("let x = " + String(repeating: "if a...", count: 600) + nested("a {}", " {}", depth: 600), .prefixKeywords),
+        (
+            "let x = " + String(repeating: String(repeating: "if a == ", count: 400) + "if a {}\nas T == ", count: 2)
+                + "a" + String(repeating: " {}", count: 802),
+            .prefixKeywords
+        ),
+        ("let x: " + String(repeating: "(A) -> A. init -> ", count: 600) + "A", .functionTypes),
     ]
 
     static let commentAndStringCases: [String] = [
