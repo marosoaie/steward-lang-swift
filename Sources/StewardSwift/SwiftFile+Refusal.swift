@@ -52,6 +52,15 @@ extension SwiftFile {
         /// An earlier parse ran out of time and still runs, so no other
         /// starts until it ends.
         case earlierParseStillRunning
+        /// A bare-slash regex literal (`/…/`) at `line`, or an extended one
+        /// (`#/…/#`) in a string's interpolation, is followed on its line,
+        /// from its start, by `/*`, `"""` or a `#/` that ends the line,
+        /// which can open a comment or literal that runs onto later lines,
+        /// or by a directive; is inside a multi-line string's
+        /// interpolation; or, a bare one, read as code, holds braces that
+        /// don't nest, or opens a string, comment or literal that the rest
+        /// of its line can close.
+        case regexFollowedAcrossLines(line: Int)
 
         /// What happened, and what an author can change.
         public var description: String {
@@ -84,6 +93,16 @@ extension SwiftFile {
             case .earlierParseStillRunning:
                 """
                 An earlier file's parse ran out of time and still runs, so this file wasn't read.
+                """
+            case .regexFollowedAcrossLines(let line):
+                """
+                Line \(line) has a `/…/` literal, or a `#/…/#` one in an interpolation, and, after its start, \
+                `/*`, `\"\"\"` or a `#/` that ends the line, which can open a comment or literal that runs onto \
+                later lines, or a directive; or one \
+                that, read as code, holds braces that don't nest, or opens a string, comment or literal that the \
+                rest of its line can close; or one inside a multi-line string's interpolation; so the lines after \
+                it can't be read reliably. Put the comment, literal, directive or `/…/` on a line of its own, or \
+                the regex literal outside the string.
                 """
             }
         }

@@ -46,6 +46,34 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   256 in every build configuration. The package's own walks over the
   tree keep their own stack, so a tree as deep as the source is long
   can't overflow one.
+- **It refuses a regex literal's line that can run on.** The parser
+  reads `/…/` as a regex literal wherever one can start, and a compiler
+  may not, so from such a literal to the end of its line the two can
+  read the bytes differently. A source in which that stretch holds
+  `/*`, `"""` or a `#/` that ends the line, any of which can open a
+  comment or literal that runs onto later lines, is refused, whichever
+  reading they belong to. So is a `/…/` literal inside a multi-line
+  string's interpolation, which runs on until the parenthesis that
+  closes it, and the two readings can count the literal's parentheses
+  differently. So is one with a directive (`#if`, `#elseif`, `#else`,
+  `#endif`) after its start on its line: a compiler skipping an inactive
+  block reads such a line only for directives, where a string left open
+  isn't an error, and can find one the parser reads inside a literal, or
+  miss one it reads. And so is one whose bytes, read as code, as a
+  compiler that doesn't take it for a literal reads them, hold braces
+  that don't nest, or open a string, raw identifier, extended regex or
+  comment that doesn't close in them, when the rest of its line could
+  close it: a `"`, a `` ` ``, a `/#`, or for a comment anything. An
+  interpolation in such a string, whose code can't be followed, counts
+  as braces that don't nest when a brace comes after it, and as open to
+  anything when none does. One reading would then take code that the
+  other doesn't, and the lines after it would be read in another block
+  or clause than they're built in. A literal the parser couldn't place,
+  in a file with syntax errors, that runs past its line is refused too.
+  A compiler finds an interpolation's end by a scan that knows no regex
+  literal, so an extended one (`#/…/#`) in a string's interpolation is
+  refused inside a multi-line string, and where `/*`, `"""`, a `#/` that
+  ends the line or a directive follows it on its line.
 - **It reads source that isn't valid Swift.** Truncated, mutated or
   damaged source is parsed with the parser's repairs, and
   `syntax.hasError` says so. That isn't a refusal.
@@ -70,14 +98,23 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   the block's code left out, and the block is a skip of its own, at its
   line. The parser and the compiler can read such a block differently,
   so the compiler may build code the rule left out: the skip is the
-  notice. Other errors skip the file, among them one on a
-  directive's line, one in an `#if` in a postfix chain, in a
-  declaration's attributes or in a `switch`, and, with swift-syntax 602,
-  an unclosed `{` before an `#else`. A symbolic link, a submodule and a
-  file over the rule's `limit:` are skips too. Every skip fails the
-  check unless the Dangerfile sets `reportingSkipsAs` to `.warning` or
-  `.message`, one setting for all of them, and then a pull request can
-  pass with one.
+  notice. A block with an operator holding a `/` with no space or tab
+  after it, and after it on its line `/*`, `"""`, a `#/` that ends the
+  line or a directive, isn't read past but refused: a compiler may read
+  a `/…/` literal from that `/`, and end the block elsewhere than the
+  parser does. Other errors skip the file, among them a version block
+  whose code holds a directive the parser doesn't read as one, a `#if`,
+  `#elseif`, `#else` or `#endif` anywhere on a line, in a comment or a
+  string too, or a string or regex literal the parser couldn't read,
+  in its text or an interpolation, or a lexeme the lexer couldn't, whose
+  end such a compiler finds by a scan of its own, one on a directive's
+  line, one in an `#if` in a postfix
+  chain, in a declaration's attributes or in a `switch`, and, with
+  swift-syntax 602, an unclosed `{` before an `#else`. A symbolic link,
+  a submodule and a file over the rule's `limit:` are skips too. Every
+  skip fails the check unless the Dangerfile sets `reportingSkipsAs` to
+  `.warning` or `.message`, one setting for all of them, and then a pull
+  request can pass with one.
 - **It names each file before reading it.** Each rule logs
   "<rule>: checking <path>" before it reads a file, and rules run one
   after another, so the log of a run that dies names the rule and the file
@@ -120,9 +157,29 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   128 KiB file of that shape and nine minutes on a 1 MiB one; a debug
   build, as a Dangerfile usually is, is slower.
 - **It can refuse honest source**, rarely: 513 comparisons with no `{`,
-  `}`, `;` or assignment between them, or a run of regex literals holding
-  an unescaped `[`. A refusal fails the rule, so please report one as an
-  ordinary bug.
+  `}`, `;` or assignment between them, a run of regex literals holding
+  an unescaped `[`, a `/…/` literal followed on its line by `/*`,
+  `"""` or a `#/` that ends it, even a comment closed on that line, one
+  inside a multi-line string's interpolation, one whose braces don't
+  nest, such as `/\}/`, or with a directive after its start on its line,
+  one holding a `"` or `` ` `` it doesn't close with another after it on
+  its line, or ending in `#/` with a `/#` after it, one holding a `"`
+  and then `\(` with a brace after it, as in `/"\(\d{2}\)"/`, and one whose
+  closing slash follows an escaped one, as in `/https:\/\//`, with code
+  after it on its line, one in a string's interpolation whose
+  parentheses don't balance, as in `"\(s.contains(/\(/))"`, a `#/…/#`
+  one inside a multi-line string's interpolation, and a version block
+  with syntax errors and a line such as
+  `let half = total/2 /* rounds down */` in it. A refusal fails the
+  rule, so please report one as an ordinary bug.
+- **A `/…/` literal's own line, in Swift 5 mode.** The regex-line
+  refusal covers the lines after such a literal, not its own. A target
+  built in the Swift 5 language mode without bare-slash regex literals
+  may not read a `/…/` as a regex where the parser does, so code later
+  on that line can be built while the rules read it as part of the
+  literal. A target in the Swift 6 mode, or one that enables the
+  `BareSlashRegexLiterals` upcoming feature, reads `/…/` as the parser
+  does.
 - **A parse that runs out of time keeps running.** Nothing can stop the
   thread, so it holds a core until it ends or the run exits, and no other
   file is parsed meanwhile: each is refused, a failure of every Swift rule

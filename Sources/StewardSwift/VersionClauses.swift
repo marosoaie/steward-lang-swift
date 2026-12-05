@@ -91,6 +91,57 @@ enum VersionClauses {
         return blocks.sorted { $0.clause.position < $1.clause.position }
     }
 
+    /// Whether each directive in `blocks`' code, wherever it stands on its
+    /// line, as a compiler skipping a block reads them, is one the tree
+    /// holds as a directive. One the parser read past, in text it couldn't
+    /// place or a literal it ran on, ends the block elsewhere for such a
+    /// compiler. One in a comment or a string doesn't, but the parser may
+    /// be out of step on which those are, so a directive's name there
+    /// counts too.
+    static func directivesAreOwn(_ blocks: [Block], in syntax: some SyntaxProtocol, source: String) -> Bool {
+        let bytes = Array(source.utf8)
+        let own = Set(syntax.tokens(viewMode: .sourceAccurate).compactMap { token -> Int? in
+            switch token.tokenKind {
+            case .poundIf, .poundElseif, .poundElse, .poundEndif:
+                let isOwn = token.parent?.is(IfConfigClauseSyntax.self) == true
+                    || token.parent?.is(IfConfigDeclSyntax.self) == true
+                return isOwn ? token.positionAfterSkippingLeadingTrivia.utf8Offset : nil
+            default:
+                return nil
+            }
+        })
+        return blocks.allSatisfy { block in
+            let end = Swift.min(block.end.utf8Offset, bytes.count)
+            return bytes[Swift.min(block.start.utf8Offset, end)..<end].indices.allSatisfy { index in
+                bytes[index] != UInt8(ascii: "#") || !RegexLines.isDirective(bytes[(index + 1)...])
+                    || own.contains(index)
+            }
+        }
+    }
+
+    /// Whether a token among `tokens`, a tree's, is one the lexer couldn't
+    /// read, or a delimiter of a string or a regex literal outside an
+    /// error-free literal of its own kind: a compiler skipping a block
+    /// finds where such a literal ends by a scan of its own.
+    static func holdsBrokenLiteral(_ tokens: [TokenSyntax]) -> Bool {
+        tokens.contains { token in
+            if token.tokenDiagnostic?.severity == .error { return true }
+            switch token.tokenKind {
+            case .stringQuote, .multilineStringQuote, .singleQuote, .rawStringPoundDelimiter:
+                // A raw string's interpolation, as in `\#(`, holds pounds
+                // of its own.
+                if let segment = token.parent?.as(ExpressionSegmentSyntax.self) { return segment.hasError }
+                let literal = token.parent?.as(StringLiteralExprSyntax.self).map(Syntax.init)
+                    ?? token.parent?.as(SimpleStringLiteralExprSyntax.self).map(Syntax.init)
+                return literal?.hasError ?? true
+            case .regexSlash, .regexPoundDelimiter, .regexLiteralPattern:
+                return token.parent?.as(RegexLiteralExprSyntax.self)?.hasError ?? true
+            default:
+                return false
+            }
+        }
+    }
+
     /// `source` with the code of `blocks` blanked: each of its bytes but a
     /// line feed becomes a space, so every line keeps its number, every
     /// other byte its offset, and the clauses are empty. The trivia around
