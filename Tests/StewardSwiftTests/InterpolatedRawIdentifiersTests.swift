@@ -14,6 +14,15 @@ struct InterpolatedRawIdentifiersTests {
         ("let a = 1\nlet s = \"x \\(`a)b`) y\"\n", 2),
         ("let s = \"\"\"\n\\(`a\"b`)\n\"\"\"\n", 2),
         ("let s = \"\\(f(\"\\(`a\\\\b`)\"))\"\n", 1),
+        // A comment's start, in a raw string, a closure and a nested
+        // string's interpolation too.
+        ("#if compiler(>=99)\nlet s = \"\\(`a//b`)\" /*\n#endif\nclass Later {}\n"
+            + "#if compiler(>=99)\n// */\n#endif\n", 2),
+        ("#if compiler(>=99)\nlet s = \"\"\"\n\\(`a/*b`)\n\"\"\"\n#endif\nclass Later {}\n"
+            + "#if compiler(>=99)\n// */)\n/*\n\"\"\"\n*/\n#endif\n", 3),
+        ("let s = #\"\\#(`a//b`)\"#\n", 1),
+        ("let s = \"\\({ `a//b` }())\"\n", 1),
+        ("let s = \"\\(f(\"\\(`a/*b`)\"))\"\n", 1),
     ]
 
     @Test("a raw identifier in a string's interpolation holding what a compiler reads as code is refused",
@@ -28,6 +37,13 @@ struct InterpolatedRawIdentifiersTests {
     /// those, and ones that hold them outside an interpolation.
     static let read: [String] = [
         "let `a b` = 1\nlet s = \"\\(`a b`)\"\n",
+        // Parentheses and quotes that balance, which a compiler's scan
+        // leaves as it found them, and a lone `/`.
+        "func `adds (two) numbers`() -> Int { 2 }\nlet t = \"got \\(`adds (two) numbers`())\"\n",
+        "let s = \"\\(`a(b)`)\"\n",
+        "let s = \"\\(`says \"hi\"`)\"\n",
+        "let s = \"\\(`it is 'x' ok`)\"\n",
+        "let s = \"\\(`a/b`)\"\n",
         "let s = \"\\(`if`)\"\n",
         "func `a(b`() {}\nlet t = `a(b`\n",
         "let s = \"`a(b`\"\n",
@@ -41,9 +57,10 @@ struct InterpolatedRawIdentifiersTests {
     @Test("the refusal says where, and what to change")
     func description() {
         #expect("\(SwiftFile.Refusal.rawIdentifierReadAsCode(line: 4))" == """
-            Line 4 has a raw identifier in a string's interpolation that holds a parenthesis, a quote or a \
-            backslash, which a compiler finding the interpolation's end reads as code, so the lines after it \
-            can't be read reliably. Rename it, or move it out of the string.
+            Line 4 has a raw identifier in a string's interpolation whose text, read as code, as a compiler \
+            finding the interpolation's end reads it, opens a parenthesis, a quote or a comment it doesn't close, \
+            or closes a parenthesis it didn't open, so the lines after it can't be read reliably. Rename it, or \
+            move it out of the string.
             """)
     }
 }

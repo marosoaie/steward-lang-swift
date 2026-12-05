@@ -2,22 +2,57 @@ import SwiftSyntax
 
 /// Raw identifiers in a string's interpolation that a compiler reads as
 /// code: it finds an interpolation's end by a scan that counts
-/// parentheses and reads quotes, and knows no raw identifier.
+/// parentheses, reads quotes and comments, and knows no raw identifier.
 enum InterpolatedRawIdentifiers {
-    /// The characters such a scan reads in a raw identifier as code: a
-    /// parenthesis, which it counts, and a quote or a backslash, which
-    /// open or escape a string for it.
-    static let codeCharacters: Set<Character> = ["(", ")", "\"", "'", "\\"]
-
-    /// The line of the first raw identifier among `nodes`, a tree's, that
-    /// is inside a string's interpolation and holds one of
-    /// `codeCharacters`; nil when none does.
+    /// The line of the first raw identifier among `nodes`, a tree's in
+    /// order, that is inside a string's interpolation and whose text that
+    /// scan doesn't leave as it found it; nil when there's none.
     static func firstReadAsCode(in nodes: [Syntax], lines: SourceLines) -> Int? {
-        nodes.lazy.compactMap { $0.as(TokenSyntax.self) }
-            .first { token in
-                token.text.hasPrefix("`") && token.text.contains(where: codeCharacters.contains)
-                    && sequence(first: Syntax(token), next: \.parent).contains { $0.is(ExpressionSegmentSyntax.self) }
+        var interpolationEnd = 0
+        // Imperative: the nodes in order, with where the interpolation the
+        // next one could be in ends; interpolations nest in order.
+        for node in nodes {
+            if let segment = node.as(ExpressionSegmentSyntax.self) {
+                interpolationEnd = Swift.max(interpolationEnd, segment.endPosition.utf8Offset)
+            } else if let token = node.as(TokenSyntax.self), token.position.utf8Offset < interpolationEnd,
+                      token.text.hasPrefix("`"), !isLeftAsFound(token.text) {
+                return lines.line(atUTF8Offset: token.positionAfterSkippingLeadingTrivia.utf8Offset)
             }
-            .map { lines.line(atUTF8Offset: $0.positionAfterSkippingLeadingTrivia.utf8Offset) }
+        }
+        return nil
+    }
+
+    /// Whether the scan leaves `name`'s text, between its backticks, as it
+    /// found it: every parenthesis it opens closed and none closed that it
+    /// didn't open, every `"` or `'` closed by its like, and no comment or
+    /// escape begun outside a quote.
+    static func isLeftAsFound(_ name: String) -> Bool {
+        let text = Array(name.utf8.dropFirst().dropLast())
+        var depth = 0
+        var quote: UInt8?
+        // Imperative: a byte at a time, as the scan reads them.
+        for (index, byte) in text.enumerated() {
+            let next = index + 1 < text.count ? text[index + 1] : nil
+            if let open = quote {
+                if byte == open { quote = nil }
+                continue
+            }
+            switch byte {
+            case UInt8(ascii: "("):
+                depth += 1
+            case UInt8(ascii: ")"):
+                depth -= 1
+                if depth < 0 { return false }
+            case UInt8(ascii: "\""), UInt8(ascii: "'"):
+                quote = byte
+            case UInt8(ascii: "\\"):
+                return false
+            case UInt8(ascii: "/") where next == UInt8(ascii: "/") || next == UInt8(ascii: "*"):
+                return false
+            default:
+                break
+            }
+        }
+        return depth == 0 && quote == nil
     }
 }
