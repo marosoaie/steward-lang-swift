@@ -95,11 +95,8 @@ extension NestingScanner {
             advance()
             return (true, nil)
         }
-        // Bytes of non-ASCII characters are taken for space: the lexer
-        // reads some, such as a no-break space, as trivia, and an
-        // identifier with others only splits into words that aren't keywords.
         if current.isSpace || current >= 0x80 {
-            return (false, nil)
+            return (current >= 0x80 ? scanNonASCII() : false, nil)
         }
         let startsComment = current == UInt8(ascii: "/")
             && (byte(at: 1) == UInt8(ascii: "/") || byte(at: 1) == UInt8(ascii: "*"))
@@ -176,6 +173,35 @@ extension NestingScanner {
             counts.functionTypes = base.functionTypes
         }
         advance()
+    }
+
+    /// A character that isn't ASCII, as the lexer reads it: an operator's,
+    /// which goes on an expression; a name's, which ends an operand but
+    /// never starts a keyword, so a keyword next to one still counts; a
+    /// combining mark, which goes on the token it's glued to; or trivia,
+    /// such as a no-break space, which is none. Each is taken.
+    private mutating func scanNonASCII() -> Bool {
+        let character = NonASCIICharacter.read(in: bytes, at: index)
+        let isGlued = index > 0 && !bytes[index - 1].isSpace
+        switch character.kind {
+        case .operatorCharacter:
+            endStatements(before: UInt8(ascii: "+"), startsComment: false)
+            counts.patternWords = base.patternWords
+            tokenBefore = lastToken
+            lastToken = .other(UInt8(ascii: "+"))
+        case .name, .mark:
+            guard character.kind == .name || !isGlued else { break }
+            endStatements(before: UInt8(ascii: "_"), startsComment: false)
+            counts.patternWords = base.patternWords
+            wordFollowsBlock = {
+                if case .other(let byte)? = lastToken { byte == UInt8(ascii: "}") } else { false }
+            }()
+            lastToken = .word(holdsOpen: false, endsOperand: true)
+        case .trivia:
+            break
+        }
+        advance(by: character.length)
+        return true
     }
 
     /// Whether a word or a raw identifier at the cursor, starting with
