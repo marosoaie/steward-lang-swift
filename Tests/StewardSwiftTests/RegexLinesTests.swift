@@ -186,6 +186,10 @@ struct RegexLinesTests {
         "let r = /#\"/ ; struct H {\n}\n",
         "if s.contains(/`/) {\n}\n",
         "let r = /a#ifdef/\nlet s = /#elsewhere/\n",
+        // An interpolation, read as code, with no brace after it and
+        // nothing after the literal on its line.
+        "let r = /\"(\\(a)\"/\nclass Kept {}\n",
+        "let pin = text.firstMatch(\n    of: /git\", (\\.from\\(\"([0-9]+)\\.0\"\\))/\n)\n",
     ]
 
     @Test("a comment or literal after a /…/ literal that runs onto later lines refuses the source", arguments: refused)

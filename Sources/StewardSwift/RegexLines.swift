@@ -186,9 +186,10 @@ enum RegexLines {
     /// How `text`, a literal's bytes from slash to slash, reads as code: a
     /// `"`, with `#`s before it or not, opens a string, a `` ` `` a raw
     /// identifier, `//` and `/*` a comment, and `#/` an extended regex. An
-    /// interpolation in a string reads as braces that don't nest, since its
-    /// code could hold anything, and so does anything left open after a
-    /// brace that is. Each byte is read once.
+    /// interpolation in a string, whose code could hold anything, reads as
+    /// braces that don't nest when a brace follows it, and as open to
+    /// anything when none does; anything left open after a brace that is
+    /// reads as braces that don't nest. Each byte is read once.
     private static func codeReading(of text: ArraySlice<UInt8>) -> CodeReading {
         var depth = 0
         var index = text.startIndex
@@ -255,8 +256,9 @@ enum RegexLines {
 
     /// Where a string in `text` whose opening quote had `pounds` `#`s
     /// before it ends, read from `start`: past its closing quote and `#`s;
-    /// or open, when it doesn't close in `text`, to anything when an
-    /// interpolation starts first.
+    /// or open, when it doesn't close in `text`; or, when an interpolation
+    /// starts first, unnested if a brace follows it and open to anything
+    /// if none does.
     private static func stringEnd(in text: ArraySlice<UInt8>, from start: Int, pounds: Int) -> Step {
         let escape = [UInt8(ascii: "\\")] + Array(repeating: UInt8(ascii: "#"), count: pounds)
         let close = [UInt8(ascii: "\"")] + Array(repeating: UInt8(ascii: "#"), count: pounds)
@@ -265,10 +267,12 @@ enum RegexLines {
         while index < text.endIndex {
             if text[index...].starts(with: escape) {
                 let escaped = index + escape.count
-                // An interpolation's code could hold anything, braces among
-                // them, which the reading can't count.
+                // An interpolation's code could hold anything, which the
+                // reading can't follow: braces after it can't be told
+                // nested, and without them it's open to anything.
                 guard escaped < text.endIndex, text[escaped] != UInt8(ascii: "(") else {
-                    return .end(.unnested)
+                    let holdsBrace = text[escaped...].contains { $0 == UInt8(ascii: "{") || $0 == UInt8(ascii: "}") }
+                    return .end(holdsBrace ? .unnested : .open(closer: nil))
                 }
                 index = escaped + 1
             } else if text[index...].starts(with: close) {
