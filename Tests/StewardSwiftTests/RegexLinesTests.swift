@@ -121,6 +121,22 @@ struct RegexLinesTests {
                 + "// */\n#endif\n",
             2
         ),
+        // A bare literal after an extended literal's closing `#`, and an
+        // interpolation in the bytes, read as code, of a literal that ends
+        // its line.
+        (
+            "#if compiler(>=99)\nlet r = #/a/#\n/b\"/ /* \"\n#endif\nclass Loose {}\n"
+                + "#if compiler(>=99)\n// */\n#endif\n",
+            3
+        ),
+        (
+            "prefix operator /\npostfix operator /\nprefix func / (v: Int) -> Int { v }\n"
+                + "prefix func / (s: String) -> [Int] { [s.count] }\npostfix func / (v: Int) -> Int { v }\n"
+                + "private struct P { let a = /1 + \"(\\(1)\".count }; let q = 1/\npublic struct LoadResult {}\n"
+                + "public class Loose { public func load() -> LoadResult { LoadResult() } }\n"
+                + "let w = /\"(\\(1)\" + [1].map { x in x/\n}\n",
+            6
+        ),
         // Conservatively, an escaped `/` before the closing one, read as a
         // comment, with code after it.
         ("if s.contains(/https:\\/\\//) { return true }\n", 1),

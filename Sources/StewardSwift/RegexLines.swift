@@ -115,7 +115,12 @@ enum RegexLines {
             guard tokens[index].tokenKind == .regexSlash, index + 1 < tokens.count,
                   case .regexLiteralPattern = tokens[index + 1].tokenKind
             else { return nil }
-            if index > 0, case .regexPoundDelimiter = tokens[index - 1].tokenKind { return nil }
+            // An extended literal's opening `#` stands right against its
+            // slash; a closing one before a bare literal doesn't.
+            if index > 0, case .regexPoundDelimiter = tokens[index - 1].tokenKind,
+               tokens[index - 1].endPositionBeforeTrailingTrivia == tokens[index].positionAfterSkippingLeadingTrivia {
+                return nil
+            }
             let closing = index + 2 < tokens.count && tokens[index + 2].tokenKind == .regexSlash
                 ? tokens[index + 2] : tokens[index + 1]
             return (tokens[index], closing)
@@ -181,8 +186,9 @@ enum RegexLines {
     /// How `text`, a literal's bytes from slash to slash, reads as code: a
     /// `"`, with `#`s before it or not, opens a string, a `` ` `` a raw
     /// identifier, `//` and `/*` a comment, and `#/` an extended regex. An
-    /// interpolation in a string counts as open to anything, since its code
-    /// could hold anything. Each byte is read once.
+    /// interpolation in a string reads as braces that don't nest, since its
+    /// code could hold anything, and so does anything left open after a
+    /// brace that is. Each byte is read once.
     private static func codeReading(of text: ArraySlice<UInt8>) -> CodeReading {
         var depth = 0
         var index = text.startIndex
@@ -199,6 +205,8 @@ enum RegexLines {
             case .next(let next):
                 index = next
             case .end(let reading):
+                // Braces left open before what opens can't be told closed.
+                if case .open = reading, depth != 0 { return .unnested }
                 return reading
             }
         }
@@ -257,8 +265,10 @@ enum RegexLines {
         while index < text.endIndex {
             if text[index...].starts(with: escape) {
                 let escaped = index + escape.count
+                // An interpolation's code could hold anything, braces among
+                // them, which the reading can't count.
                 guard escaped < text.endIndex, text[escaped] != UInt8(ascii: "(") else {
-                    return .end(.open(closer: nil))
+                    return .end(.unnested)
                 }
                 index = escaped + 1
             } else if text[index...].starts(with: close) {
