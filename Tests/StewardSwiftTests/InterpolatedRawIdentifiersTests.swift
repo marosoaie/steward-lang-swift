@@ -53,11 +53,35 @@ struct InterpolatedRawIdentifiersTests {
         "let s = \"\\(`if`)\"\n",
         "func `a(b`() {}\nlet t = `a(b`\n",
         "let s = \"`a(b`\"\n",
+        // A nested string's text that starts with a backtick, which isn't
+        // a name.
+        "func f(_ a: Bool) -> String {\n    \"\\(a ? \"`foo(` opens\" : \"none\")\"\n}\n",
+        "let s = \"use \\(x > 0 ? \"`)` closes\" : \"`\\\"` quote\")\"\n",
+        "let s = \"\"\"\n  \\(flag ? \"`foo(` opens\" : \"none\")\n  \"\"\"\n",
     ]
 
     @Test("raw identifiers a compiler reads as the parser does are read", arguments: read)
     func readsOthers(source: String) throws {
         _ = try SwiftFile(source: source, path: "A.swift")
+    }
+
+    /// Sources with a raw identifier after a regex literal in the same
+    /// interpolation, which this check reads as from code, and the
+    /// regex-line check refuses.
+    static let afterRegex: [String] = [
+        "#if compiler(>=99)\nlet s = \"\\(f(#/\"/#, `\"/*\"`))\"\n#endif\nclass Later {}\n"
+            + "#if compiler(>=99)\n// */\n#endif\n",
+        "#if compiler(>=99)\nlet s = \"\\(f(/\"/, `\"/*\"`))\"\n#endif\nclass Later {}\n"
+            + "#if compiler(>=99)\n// */\n#endif\n",
+        "#if compiler(>=99)\nlet s = \"\\(f(#/'/#, `'/*'`))\"\n#endif\nclass Later {}\n"
+            + "#if compiler(>=99)\n// */\n#endif\n",
+    ]
+
+    @Test("a raw identifier after a regex literal in its interpolation is refused", arguments: afterRegex)
+    func refusesAfterRegex(source: String) {
+        #expect(throws: SwiftFile.Refusal.self) {
+            try SwiftFile(source: source, path: "A.swift")
+        }
     }
 
     @Test("the refusal says where, and what to change")

@@ -542,11 +542,12 @@ hiding a file:
   or that is inside a multi-line string's interpolation (a `#/…/#` one
   too, in an interpolation), a raw identifier in a string's
   interpolation whose text, read as code, leaves a parenthesis or a
-  string unpaired or starts a comment, a version block with syntax
-  errors and a line in it that holds a `/` with no space or tab after it
-  and, after that, one of those, or a read that runs out of time. A pull
-  request's author writes the source, so the parse is guarded, and a
-  refused file would otherwise hide from every rule:
+  string unpaired, or starts a comment, an escape, or a raw or
+  multi-line string, a version block with syntax errors and a line in it
+  that holds a `/` with no space or tab after it and, after that, one of
+  those, or a read that runs out of time. A pull request's author writes
+  the source, so the parse is guarded, and a refused file would
+  otherwise hide from every rule:
   > Rule “Async loaders” couldn't read `Sources/Feed/Matrix.swift`. Line 1 nests `[` too deeply, or too often, for the Swift parser to read in bounded time. Split the nested arrays into named constants.
 
 Before each file, a rule logs `Async loaders: checking Sources/Feed/FeedLoader.swift`,

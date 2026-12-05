@@ -3,6 +3,11 @@ import SwiftSyntax
 /// Raw identifiers in a string's interpolation that a compiler reads as
 /// code: it finds an interpolation's end by a scan that counts
 /// parentheses, reads quotes and comments, and knows no raw identifier.
+///
+/// A name is read as the scan reads it from code. A regex literal before
+/// it in the interpolation can leave the scan inside a quote; where that
+/// could run past the literal's line, the regex-line check (`RegexLines`)
+/// refuses the source.
 enum InterpolatedRawIdentifiers {
     /// The line of the first raw identifier among `nodes`, a tree's in
     /// order, that is inside a string's interpolation and whose text that
@@ -14,8 +19,9 @@ enum InterpolatedRawIdentifiers {
         for node in nodes {
             if let segment = node.as(ExpressionSegmentSyntax.self) {
                 interpolationEnd = Swift.max(interpolationEnd, segment.endPosition.utf8Offset)
-            } else if let token = node.as(TokenSyntax.self), token.position.utf8Offset < interpolationEnd,
-                      token.text.hasPrefix("`"), !isLeftAsFound(token.text) {
+            } else if let token = node.as(TokenSyntax.self), case .identifier = token.tokenKind,
+                      token.position.utf8Offset < interpolationEnd, token.text.hasPrefix("`"),
+                      !isLeftAsFound(token.text) {
                 return lines.line(atUTF8Offset: token.positionAfterSkippingLeadingTrivia.utf8Offset)
             }
         }
@@ -57,8 +63,16 @@ enum InterpolatedRawIdentifiers {
     /// the scan reads and this check doesn't follow: a comment, or a raw
     /// string's or a multi-line string's opening.
     private static func startsUnfollowed(_ text: [UInt8], at index: Int) -> Bool {
-        let rest = text[index...]
-        let opensRawString = rest.first == UInt8(ascii: "\"") && index > 0 && text[index - 1] == UInt8(ascii: "#")
-        return opensRawString || ["//", "/*", "\"\"\""].contains { rest.starts(with: $0.utf8) }
+        let next = index + 1 < text.count ? text[index + 1] : nil
+        switch text[index] {
+        case UInt8(ascii: "/"):
+            return next == UInt8(ascii: "/") || next == UInt8(ascii: "*")
+        case UInt8(ascii: "\""):
+            let opensMultiLine = next == UInt8(ascii: "\"") && index + 2 < text.count
+                && text[index + 2] == UInt8(ascii: "\"")
+            return opensMultiLine || (index > 0 && text[index - 1] == UInt8(ascii: "#"))
+        default:
+            return false
+        }
     }
 }
