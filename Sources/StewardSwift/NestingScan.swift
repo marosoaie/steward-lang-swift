@@ -124,6 +124,9 @@ struct NestingScanner {
     /// Whether a `{` that took a pending mark, and could be a trailing
     /// closure, closed last.
     var closedMayBeTrailingClosure = false
+    /// Whether a line end can end a statement, as judged before a `//`
+    /// comment that the pass reading comments as code is in.
+    var lineCommentEndsStatement: Bool?
 
     init(bytes: [UInt8], followsLiterals: Bool) {
         self.bytes = bytes

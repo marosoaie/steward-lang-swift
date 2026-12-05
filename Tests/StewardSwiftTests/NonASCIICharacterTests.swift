@@ -41,6 +41,19 @@ struct NonASCIICharacterTests {
             "let x = a" + String(repeating: " ? a\n\u{2260} a", count: 600) + String(repeating: " : a", count: 600),
             .conditionalOperators
         ),
+        // A byte order mark is trivia; a word glued to a name's character is
+        // that name, never a keyword; and a curly-quoted string and an editor
+        // placeholder are each one name, whatever they hold.
+        (
+            "let x = a" + String(repeating: "\n\u{FEFF} ? a", count: 600) + String(repeating: " : a", count: 600),
+            .conditionalOperators
+        ),
+        ("let x: " + String(repeating: "\u{E9}var -> ", count: 600) + "A", .functionTypes),
+        ("let x: " + String(repeating: "var\u{E9} -> ", count: 600) + "A", .functionTypes),
+        ("let x = a" + String(repeating: " ? \u{201C};\u{201D}", count: 600) + String(repeating: " : a", count: 600),
+         .conditionalOperators),
+        ("let x = a" + String(repeating: " ? <#;#>", count: 600) + String(repeating: " : a", count: 600),
+         .conditionalOperators),
     ]
 
     /// Names, operators and spaces that aren't ASCII, in many short
@@ -51,6 +64,15 @@ struct NonASCIICharacterTests {
             + "}\n",
         "func f() throws {\n" + String(repeating: "    if a \u{2260} b { try h() }\n", count: 600) + "}\n",
         "func f() throws {\n" + String(repeating: "    let a\u{A0}= try g()\n", count: 600) + "}\n",
+        // Prose in comments, a comment after a block, a postfix operator,
+        // and words glued to names' characters.
+        "func f() throws {\n"
+            + String(repeating: "    let \u{503C} = try g() // \u{8AAC}\u{660E}\u{3002}\n", count: 600) + "}\n",
+        "func f() throws {\n    if skip { return } // not on CI\n"
+            + String(repeating: "    let a = try g()\n", count: 600) + "}\n",
+        "func f() {\n" + String(repeating: "    if a\u{B0} { g() }\n", count: 600) + "}\n",
+        "func f() throws {\n    if x == categor\u{ED}as { g() }\n"
+            + String(repeating: "    let a = try g()\n", count: 600) + "}\n",
     ]
 
     @Test("an operator that isn't ASCII goes on an expression in the scan, as `+` does", arguments: operatorCases)
@@ -61,6 +83,14 @@ struct NonASCIICharacterTests {
     @Test("names, operators and spaces that aren't ASCII, in short statements, pass the scan", arguments: honestCases)
     func honest(source: String) {
         #expect(NestingScan.firstExcess(in: source) == nil)
+    }
+
+    @Test("the lexer's own cases: a no-break space and a byte order mark are trivia, a curly quote a lexeme")
+    func specialCases() {
+        #expect(NonASCIICharacter.kind(of: 0xA0) == .trivia)
+        #expect(NonASCIICharacter.kind(of: 0xFEFF) == .trivia)
+        #expect(NonASCIICharacter.kind(of: 0x201C) == .name)
+        #expect(NonASCIICharacter.kind(of: 0x201D) == .operatorCharacter)
     }
 
     @Test("bytes that aren't UTF-8 are one byte of trivia; a character takes its bytes")

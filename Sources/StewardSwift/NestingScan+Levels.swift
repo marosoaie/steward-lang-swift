@@ -56,7 +56,9 @@ extension NestingScanner {
             end -= 1
         }
         var start = end
-        while start > 0, NestingScan.operatorBytes.contains(bytes[start - 1]) {
+        // Bytes that aren't ASCII are taken for an operator's, as one before
+        // a block would be.
+        while start > 0, NestingScan.operatorBytes.contains(bytes[start - 1]) || bytes[start - 1] >= 0x80 {
             start -= 1
         }
         guard end < index, start < end, start > 0 else { return false }
@@ -105,7 +107,8 @@ extension NestingScanner {
     /// Ends the statements that `current`, the first byte of a token, shows
     /// to have ended, at the level's base.
     mutating func endStatements(before current: UInt8, startsComment: Bool) {
-        if closedMayBeTrailingClosure, !startsComment || !followsLiterals {
+        // A comment is trivia to the parser: the token after it decides.
+        if closedMayBeTrailingClosure, !startsComment {
             closedMayBeTrailingClosure = false
             // The parser's rule: a `{` in a condition is a trailing
             // closure when its `}` is followed by `{`, `where` or `,`, or,

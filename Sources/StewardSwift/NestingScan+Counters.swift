@@ -90,13 +90,17 @@ extension NestingScanner {
     /// `->` and, in the pass that follows them, a comment are.
     mutating func scanCountedShapes(_ current: UInt8) -> (isTaken: Bool, excess: NestingScan.Shape?) {
         if current == UInt8(ascii: "\n") || current == UInt8(ascii: "\r") {
-            followsLineEnd = followsLineEnd || endsStatementAtLineEnd
+            followsLineEnd = followsLineEnd || (lineCommentEndsStatement ?? endsStatementAtLineEnd)
+            lineCommentEndsStatement = nil
             followsBlockLine = followsBlockLine || followsBlock
             advance()
             return (true, nil)
         }
+        // A character that isn't ASCII is read as the lexer reads it in
+        // the pass that follows literals and comments; in the other, which
+        // reads their prose as code, it's taken for space.
         if current.isSpace || current >= 0x80 {
-            return (current >= 0x80 ? scanNonASCII() : false, nil)
+            return (current >= 0x80 && followsLiterals ? scanNonASCII() : false, nil)
         }
         let startsComment = current == UInt8(ascii: "/")
             && (byte(at: 1) == UInt8(ascii: "/") || byte(at: 1) == UInt8(ascii: "*"))
@@ -110,10 +114,8 @@ extension NestingScanner {
             return (true, nil)
         }
         endStatements(before: current, startsComment: startsComment)
-        // In the pass that follows them, comments are skipped, and keep the
-        // runs going.
-        if followsLiterals, startsComment {
-            if byte(at: 1) == UInt8(ascii: "/") { skipLineComment() } else { skipBlockComment() }
+        if startsComment {
+            scanComment()
             return (true, nil)
         }
         let name = scanName(current)
@@ -175,33 +177,21 @@ extension NestingScanner {
         advance()
     }
 
-    /// A character that isn't ASCII, as the lexer reads it: an operator's,
-    /// which goes on an expression; a name's, which ends an operand but
-    /// never starts a keyword, so a keyword next to one still counts; a
-    /// combining mark, which goes on the token it's glued to; or trivia,
-    /// such as a no-break space, which is none. Each is taken.
-    private mutating func scanNonASCII() -> Bool {
-        let character = NonASCIICharacter.read(in: bytes, at: index)
-        let isGlued = index > 0 && !bytes[index - 1].isSpace
-        switch character.kind {
-        case .operatorCharacter:
-            endStatements(before: UInt8(ascii: "+"), startsComment: false)
-            counts.patternWords = base.patternWords
-            tokenBefore = lastToken
-            lastToken = .other(UInt8(ascii: "+"))
-        case .name, .mark:
-            guard character.kind == .name || !isGlued else { break }
-            endStatements(before: UInt8(ascii: "_"), startsComment: false)
-            counts.patternWords = base.patternWords
-            wordFollowsBlock = {
-                if case .other(let byte)? = lastToken { byte == UInt8(ascii: "}") } else { false }
-            }()
-            lastToken = .word(holdsOpen: false, endsOperand: true)
-        case .trivia:
-            break
+    /// A comment at the cursor. In the pass that follows literals and
+    /// comments, it's skipped, and keeps the runs going; in the other, its
+    /// `//` or `/*` is one token, and its prose is read as code, but the
+    /// line a `//` ends ends a statement as the token before it would.
+    private mutating func scanComment() {
+        if followsLiterals {
+            if byte(at: 1) == UInt8(ascii: "/") { skipLineComment() } else { skipBlockComment() }
+            return
         }
-        advance(by: character.length)
-        return true
+        if byte(at: 1) == UInt8(ascii: "/"), lineCommentEndsStatement == nil {
+            lineCommentEndsStatement = endsStatementAtLineEnd
+        }
+        tokenBefore = lastToken
+        lastToken = .other(UInt8(ascii: "/"))
+        advance(by: 2)
     }
 
     /// Whether a word or a raw identifier at the cursor, starting with
@@ -210,9 +200,28 @@ extension NestingScanner {
         if current.startsWord {
             return (true, scanWord())
         }
-        guard current == UInt8(ascii: "`"), let end = rawIdentifierEnd() else { return (false, nil) }
+        let end = current == UInt8(ascii: "`") ? rawIdentifierEnd()
+            : current == UInt8(ascii: "<") && byte(at: 1) == UInt8(ascii: "#") ? placeholderEnd() : nil
+        guard let end else { return (false, nil) }
         scanRawIdentifier(to: end)
         return (true, nil)
+    }
+
+    /// Where the editor placeholder at the cursor ends, as the lexer reads
+    /// one: past the `#>` that closes its `<#` on its line, or nil when a
+    /// line end or another `<#` comes first.
+    private func placeholderEnd() -> Int? {
+        var position = index + 2
+        // Imperative: a byte at a time, to what ends the placeholder.
+        while position + 1 < bytes.count {
+            switch (bytes[position], bytes[position + 1]) {
+            case (UInt8(ascii: "#"), UInt8(ascii: ">")): return position + 2
+            case (UInt8(ascii: "<"), UInt8(ascii: "#")): return nil
+            case (UInt8(ascii: "\n"), _): return nil
+            default: position += 1
+            }
+        }
+        return nil
     }
 
     /// Where the raw identifier at the cursor ends, as the lexer reads one:
@@ -230,7 +239,7 @@ extension NestingScanner {
     }
 
     /// A raw identifier, up to `end`: one name, whatever it holds.
-    private mutating func scanRawIdentifier(to end: Int) {
+    mutating func scanRawIdentifier(to end: Int) {
         wordFollowsBlock = {
             if case .other(let byte)? = lastToken { byte == UInt8(ascii: "}") } else { false }
         }()
@@ -249,8 +258,14 @@ extension NestingScanner {
         // A `.` that ends a longer operator, as in `a...if`, names nothing.
         let isOperatorDot = index > 1 && bytes[index - 1] == UInt8(ascii: ".")
             && NestingScan.operatorBytes.contains(bytes[index - 2])
+        let word = Array(bytes[index...].prefix { $0.continuesWord })
+        // A word glued to a name's character that isn't ASCII, before it
+        // or after it, is part of that name, as the lexer reads it.
+        let isGluedToName = followsNameCharacter || (index + word.count < bytes.count
+            && bytes[index + word.count] >= 0x80
+            && [.name, .mark].contains(NonASCIICharacter.read(in: bytes, at: index + word.count).kind))
         let isName = index > 0 && !isOperatorDot
-            && (bytes[index - 1].continuesWord || names.contains(bytes[index - 1]))
+            && (bytes[index - 1].continuesWord || names.contains(bytes[index - 1])) || isGluedToName
         // For ending a type, a word is a name after one of those across
         // space and comments too, as in `A. init`.
         let isMemberName = isName || {
@@ -259,7 +274,6 @@ extension NestingScanner {
         wordFollowsBlock = {
             if case .other(let byte)? = lastToken { byte == UInt8(ascii: "}") } else { false }
         }()
-        let word = Array(bytes[index...].prefix { $0.continuesWord })
         advance(by: word.count)
         if !isMemberName, NestingScan.declarationWords.contains(word) {
             counts.functionTypes = base.functionTypes

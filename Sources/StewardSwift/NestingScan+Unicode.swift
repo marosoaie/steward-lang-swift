@@ -37,6 +37,9 @@ enum NonASCIICharacter {
 
     /// How the lexer reads `value`, a scalar's that isn't ASCII.
     static func kind(of value: UInt32) -> Kind {
+        // A byte order mark is trivia wherever a token could start, and
+        // part of a name it's glued to, which changes nothing here.
+        if value == 0xFEFF { return .trivia }
         if contains(combiningMarks, value) { return .mark }
         if contains(operatorStarts, value) || value == 0x201D { return .operatorCharacter }
         if contains(nameCharacters, value) || value == 0x201C { return .name }
@@ -89,4 +92,82 @@ enum NonASCIICharacter {
         0x60000...0x6FFFD, 0x70000...0x7FFFD, 0x80000...0x8FFFD, 0x90000...0x9FFFD, 0xA0000...0xAFFFD,
         0xB0000...0xBFFFD, 0xC0000...0xCFFFD, 0xD0000...0xDFFFD, 0xE0000...0xEFFFD,
     ]
+}
+
+/// The scan's reading of characters that aren't ASCII.
+extension NestingScanner {
+    /// Whether the character just before the cursor is a name's that isn't
+    /// ASCII, or a combining mark: decoded from its first byte, at most
+    /// three back.
+    var followsNameCharacter: Bool {
+        guard index > 0, bytes[index - 1] >= 0x80 else { return false }
+        var start = index - 1
+        // Imperative: back over continuation bytes, at most three.
+        while start > 0, index - start < 4, (0x80...0xBF).contains(bytes[start]) {
+            start -= 1
+        }
+        let character = NonASCIICharacter.read(in: bytes, at: start)
+        return start + character.length == index && [.name, .mark].contains(character.kind)
+    }
+
+    /// A character that isn't ASCII, as the lexer reads it: an operator's,
+    /// which goes on an expression; a name's, which ends an operand but
+    /// never starts a keyword, so a keyword next to one still counts; a
+    /// combining mark, which goes on the token it's glued to; or trivia,
+    /// such as a no-break space, which is none. Each is taken.
+    mutating func scanNonASCII() -> Bool {
+        let character = NonASCIICharacter.read(in: bytes, at: index)
+        let isGlued = index > 0 && !bytes[index - 1].isSpace
+        switch character.kind {
+        case .operatorCharacter:
+            endStatements(before: UInt8(ascii: "+"), startsComment: false)
+            counts.patternWords = base.patternWords
+            tokenBefore = lastToken
+            lastToken = .other(UInt8(ascii: "+"))
+        case .name, .mark:
+            guard character.kind == .name || !isGlued else { break }
+            if bytes[index...].starts(with: [0xE2, 0x80, 0x9C]) {
+                let end = curlyQuoteEnd()
+                endStatements(before: UInt8(ascii: "_"), startsComment: false)
+                scanRawIdentifier(to: end)
+                return true
+            }
+            endStatements(before: UInt8(ascii: "_"), startsComment: false)
+            counts.patternWords = base.patternWords
+            wordFollowsBlock = {
+                if case .other(let byte)? = lastToken { byte == UInt8(ascii: "}") } else { false }
+            }()
+            lastToken = .word(holdsOpen: false, endsOperand: true)
+        case .trivia:
+            break
+        }
+        advance(by: character.length)
+        return true
+    }
+
+    /// Where the curly-quoted string at the cursor, which the lexer reads
+    /// as one name, ends: past a closing `”` or `"` on its line, an escape
+    /// skipped; or past its opening quote alone, when a line end or an
+    /// interpolation comes first.
+    private func curlyQuoteEnd() -> Int {
+        let opening = index + 3
+        var position = opening
+        // Imperative: a byte at a time, to what ends the string.
+        while position < bytes.count {
+            switch bytes[position] {
+            case UInt8(ascii: "\n"), UInt8(ascii: "\r"):
+                return opening
+            case UInt8(ascii: "\\"):
+                guard position + 1 < bytes.count, bytes[position + 1] != UInt8(ascii: "(") else { return opening }
+                position += 2
+            case UInt8(ascii: "\""):
+                return position + 1
+            case 0xE2 where bytes[position...].starts(with: [0xE2, 0x80, 0x9D]):
+                return position + 3
+            default:
+                position += 1
+            }
+        }
+        return opening
+    }
 }
