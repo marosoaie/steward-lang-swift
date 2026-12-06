@@ -73,7 +73,7 @@ let package = Package(
     name: "Dangerfile",
     platforms: [.macOS(.v26)],
     dependencies: [
-        .package(url: "https://github.com/marosoaie/swift-steward.git", .upToNextMinor(from: "0.4.0")),
+        .package(url: "https://github.com/marosoaie/swift-steward.git", .upToNextMinor(from: "0.4.1")),
         .package(url: "https://github.com/marosoaie/steward-lang-swift.git", .upToNextMinor(from: "0.4.0")),
     ],
     targets: [
@@ -105,8 +105,11 @@ let package = Package(
   it reads takes newer syntax for errors.
 - **It costs build time.** swift-syntax is a large dependency: on an M4,
   a cold build of the template Dangerfile goes from about 16 s to about
-  26 s with it, which steward-action's cache saves on later runs. Commit
-  `Dangerfile/Package.resolved`, since the cache's key is its hash.
+  26 s with it. steward-action builds the Dangerfile from scratch on
+  every run, so each run pays for it
+  ([its README's Building](https://github.com/marosoaie/steward-action/blob/v0.2.1/README.md#building)).
+  Commit `Dangerfile/Package.resolved`, so that every run builds the same
+  versions.
   Reading a file takes 10 to 20 MB/s in a release build, and about 40
   times as long in a debug build, which is how steward-action builds a
   Dangerfile: 0.2 to 0.4 MB/s ([docs/performance.md](docs/performance.md)).
@@ -139,7 +142,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - uses: marosoaie/steward-action@v0.2.0
+      - uses: marosoaie/steward-action@v0.2.1
 ```
 
 ## What a rule can read

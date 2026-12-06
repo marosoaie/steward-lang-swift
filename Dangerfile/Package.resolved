@@ -1,5 +1,5 @@
 {
-  "originHash" : "739245b98118fa1e44cbddb1f5410862fef97ecfc73598eeb08744d24a020d7a",
+  "originHash" : "6fc43cd9e4c3ab7d3bf9f870145612e868bbdcab91c7808ccf67be3c0a698456",
   "pins" : [
     {
       "identity" : "git-diff-parser",
@@ -24,8 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-collections",
       "state" : {
-        "revision" : "88754449ab766a739610b660e117762115fabc9c",
-        "version" : "1.7.6"
+        "revision" : "1fafba0208bc3daf47ecd707fc41d2f40c4337e7",
+        "version" : "1.7.7"
       }
     },
     {
@@ -60,8 +60,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/marosoaie/swift-steward.git",
       "state" : {
-        "revision" : "0feda7440d0deff7ecc898669050d27c0ae62573",
-        "version" : "0.4.0"
+        "revision" : "5b59d802fa72b96c5fc1b7a0849a2426033d32f7",
+        "version" : "0.4.1"
       }
     },
     {
