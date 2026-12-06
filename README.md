@@ -103,10 +103,10 @@ let package = Package(
   but not including `605.0.0`. SwiftPM takes the newest in the range,
   which should be the one for your Swift: a parser older than the syntax
   it reads takes newer syntax for errors.
-- **It costs build time.** swift-syntax is a large dependency: on an M4,
-  a cold build of the template Dangerfile goes from about 16 s to about
-  26 s with it. steward-action builds the Dangerfile from scratch on
-  every run, so each run pays for it
+- **It costs build time.** swift-syntax is a large dependency, and
+  steward-action builds the Dangerfile from scratch on every run. On an
+  Ubuntu runner, the template's rules build in about half a minute, and
+  rules that build swift-syntax, as these do, in about two minutes
   ([its README's Building](https://github.com/marosoaie/steward-action/blob/v0.2.1/README.md#building)).
   Commit `Dangerfile/Package.resolved`, so that every run builds the same
   versions.
