@@ -204,7 +204,7 @@ those logs that land on the lines the pull request changes, and the rest
 are the recipes above. The Dangerfile depends on the checkout it sits in
 (`path: ".."`), so each pull request is checked by its own model and
 rules, and its `Package.resolved` is committed, so that every run builds
-its other dependencies at the same versions.
+the packages it fetches at the same versions.
 
 Locally:
 
