@@ -24,7 +24,7 @@ let package = Package(
         // `Rule.changedFiles`, a file's contents at the head, its changed
         // line numbers and the line numbers after deletions, and
         // `Finding.skipped`.
-        .package(url: "https://github.com/marosoaie/swift-steward.git", .upToNextMinor(from: "0.4.0")),
+        .package(url: "https://github.com/marosoaie/swift-steward.git", .upToNextMinor(from: "0.4.1")),
         // A range of majors (AGENTS.md). SwiftPM picks the newest in it, and
         // a parser older than the code it reads skips that file, so the upper
         // bound moves soon after each swift-syntax major. CI also builds

@@ -189,7 +189,7 @@ struct ReadmeTests {
         let readme = try Document(Document.readme).text
         let range = try #require(own.firstMatch(of: /swift-syntax\.git", "([0-9.]+)"\.\.<"([0-9.]+)"/))
         #expect(readme.contains("`\(range.1)`") && readme.contains("`\(range.2)`"))
-        let minor = try #require(steward.firstMatch(of: /from: "([0-9]+\.[0-9]+)\.0"/))
+        let minor = try #require(steward.firstMatch(of: /from: "([0-9]+\.[0-9]+)\.[0-9]+"/))
         #expect(readme.contains("(\(minor.1) for now)"))
         // And this package's: the requirement the prose quotes, and the
         // release it and SECURITY.md say is current, are the manifest's.
@@ -219,7 +219,7 @@ struct ReadmeTests {
     @Test("the README's workflow pins steward-action exactly and limits the job's time")
     func workflow() throws {
         let workflow = try Document(Document.readme).block("workflow").text
-        #expect(workflow.contains("uses: marosoaie/steward-action@v0.2.0"))
+        #expect(workflow.contains("uses: marosoaie/steward-action@v0.2.1"))
         #expect(workflow.contains("timeout-minutes:"))
     }
 }
