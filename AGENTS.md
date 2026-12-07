@@ -149,8 +149,8 @@ rules, and the root manifest never sees it. Its rules are the build's and
 SwiftLint's diagnostics on changed lines (from `build.log` and
 `swiftlint.log`, which `macos-tests` writes) and AGENTS.md's conventions
 as Swift rules (`Recipes.swift`). Its `Package.resolved` is committed,
-so that every run builds the same versions; move it
-with `swift package update --package-path Dangerfile` when the root's
+so that every run builds its other dependencies at the same versions; move
+it with `swift package update --package-path Dangerfile` when the root's
 dependencies move. docs/recipes.md shows its rules and docs/model.md the
 model; `DocsTests` holds the first to `Dangerfile/Sources` word for word,
 between `// Recipe:` markers, and the second's tables, both ways, to the

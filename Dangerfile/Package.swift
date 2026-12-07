@@ -3,8 +3,8 @@
 // ci.yml's macos-tests job through steward-action. Unlike a user's
 // Dangerfile, it depends on the checkout it sits in, so every pull request
 // is checked by its own model and rules. The root manifest never depends on
-// it. Its Package.resolved is committed, so that every run builds the
-// same versions (the root's stays uncommitted).
+// it. Its Package.resolved is committed, so that every run builds its
+// other dependencies at the same versions (the root's stays uncommitted).
 import PackageDescription
 
 // The root's settings (AGENTS.md).
