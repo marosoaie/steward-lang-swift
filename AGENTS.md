@@ -137,7 +137,7 @@ out of `/src` first so the two `.build` folders don't mix). GitHub's own
 actions are used at their major version tags, such as
 `actions/checkout@v7`, which move with each release; an action still at
 0.x, where a minor release may break, is pinned to an exact tag or a SHA:
-steward-action at `v0.2.0`. CI's token is read-only, but for
+steward-action at `v0.2.1`. CI's token is read-only, but for
 `macos-tests`, whose Steward step posts the summary comment
 (`pull-requests: write`); the only other token that can write is the
 release workflow's (below).
@@ -149,8 +149,8 @@ rules, and the root manifest never sees it. Its rules are the build's and
 SwiftLint's diagnostics on changed lines (from `build.log` and
 `swiftlint.log`, which `macos-tests` writes) and AGENTS.md's conventions
 as Swift rules (`Recipes.swift`). Its `Package.resolved` is committed,
-since steward-action keys its build cache on that file's hash; move it
-with `swift package update --package-path Dangerfile` when the root's
+so that every run builds the packages it fetches at the same versions; move
+it with `swift package update --package-path Dangerfile` when the root's
 dependencies move. docs/recipes.md shows its rules and docs/model.md the
 model; `DocsTests` holds the first to `Dangerfile/Sources` word for word,
 between `// Recipe:` markers, and the second's tables, both ways, to the
