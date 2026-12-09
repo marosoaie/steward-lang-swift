@@ -54,9 +54,9 @@ Steward's `GitDiffKit` and `PullRequestHosting`) and `SwiftSyntax` with
 it. Every example in this README is compiled and run by this package's
 tests, so they can't drift from the API.
 
-steward-lang-swift is at 0.6. Until 1.0, a minor release may change the
+steward-lang-swift is at 0.7. Until 1.0, a minor release may change the
 API, so a Dangerfile depends on one minor release,
-`.upToNextMinor(from: "0.6.0")`, as [Setting up](#setting-up) shows.
+`.upToNextMinor(from: "0.7.0")`, as [Setting up](#setting-up) shows.
 
 ## Setting up
 
@@ -73,8 +73,8 @@ let package = Package(
     name: "Dangerfile",
     platforms: [.macOS(.v26)],
     dependencies: [
-        .package(url: "https://github.com/marosoaie/swift-steward.git", .upToNextMinor(from: "0.5.0")),
-        .package(url: "https://github.com/marosoaie/steward-lang-swift.git", .upToNextMinor(from: "0.6.0")),
+        .package(url: "https://github.com/marosoaie/swift-steward.git", .upToNextMinor(from: "0.6.0")),
+        .package(url: "https://github.com/marosoaie/steward-lang-swift.git", .upToNextMinor(from: "0.7.0")),
     ],
     targets: [
         .executableTarget(
@@ -94,7 +94,7 @@ let package = Package(
 
 - **Both packages, one minor release each.** A Dangerfile resolves one
   Steward for both, and each release of this package builds against one
-  Steward minor release (0.5 for now). Moving to the next Steward minor
+  Steward minor release (0.6 for now). Moving to the next Steward minor
   release waits for a release of this package that takes it. Keep
   swift-steward in the manifest even though `StewardSwift` brings
   `Steward`: the tests need `StewardTesting`, and the requirement is where
