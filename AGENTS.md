@@ -71,7 +71,7 @@ Two, and nothing else without the maintainer's word:
   dependencies, so swift-syntax lives here and never reaches a Dangerfile
   without Swift rules. The requirement is one minor release
   (`.upToNextMinor(from:)`), since a 0.x minor may break the API this
-  package builds against: 0.5, whose `Rule.changedFiles`,
+  package builds against: 0.6, whose `Rule.changedFiles`,
   `ChangedFile` (its `changedLineNumbers` and
   `lineNumbersAfterDeletions`) and `Finding.skipped` `Rule.swiftSource`
   builds on.
