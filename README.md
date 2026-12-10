@@ -107,7 +107,7 @@ let package = Package(
   steward-action builds the Dangerfile from scratch on every run. On an
   Ubuntu runner, the template's rules build in about half a minute, and
   rules that build swift-syntax, as these do, in about two minutes
-  ([its README's Building](https://github.com/marosoaie/steward-action/blob/v0.2.1/README.md#building)).
+  ([its README's Building](https://github.com/marosoaie/steward-action/blob/v0.3.0/README.md#building)).
   Commit `Dangerfile/Package.resolved`, so that every run builds the same
   versions.
   Reading a file takes 10 to 20 MB/s in a release build, and about 40
@@ -142,7 +142,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - uses: marosoaie/steward-action@v0.2.1
+      - uses: marosoaie/steward-action@v0.3.0
 ```
 
 ## What a rule can read
