@@ -67,6 +67,7 @@ struct DocumentationShape: Sendable, CustomTestStringConvertible {
         Self(source: "///\u{0C}A\n///  B\npublic func NAME() {}", text: "A\n B"),
         Self(source: "/// A\n///\u{0B}\u{0B}\npublic func NAME() {}", text: "A"),
         Self(source: "/// crlf A\r\n/// crlf B\r\npublic func NAME() {}", text: "crlf A\ncrlf B"),
+        Self(source: "/// crlf A\r\n\r\npublic func NAME() {}", text: "crlf A"),
         // Block comments: the decoration goes only when `/**` ends its line
         // and the stars line up under it.
         Self(source: "/** A */\npublic func NAME() {}", text: "A "),

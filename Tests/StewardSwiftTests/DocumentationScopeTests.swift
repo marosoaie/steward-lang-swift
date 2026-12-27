@@ -85,15 +85,16 @@ struct DocumentationScopeTests {
     )
     func everyLine(shape: DocumentationShape) throws {
         let source = shape.source(naming: "f") + "\n"
-        let lines = source.split(separator: "\n", omittingEmptySubsequences: false)
-        try lines.indices.dropLast().forEach { index in
+        // By scalar, as git counts lines: a CRLF is one `Character`.
+        let lines = source.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        let compared = try lines.indices.dropLast().filter { index in
             var others = lines
             others.remove(at: index)
             let without = others.joined(separator: "\n")
             guard let (with, keepsAdded) = try Self.reading(source, line: index + 1),
                   let (text, keepsDeleted) = try Self.reading(without, line: index + 1, isDeletion: true),
                   with != text
-            else { return }
+            else { return false }
             let line = "line \(index + 1), \(lines[index].debugDescription)"
             // A blank line added above a doc comment can cut one off it,
             // and is above it: what a new declaration above adds too.
@@ -101,7 +102,9 @@ struct DocumentationScopeTests {
             // One deleted from above a blank line is the known false
             // negative, as in `deletedWhole`.
             #expect(keepsDeleted || others[index].allSatisfy(\.isWhitespace), "\(line) deleted")
+            return true
         }
+        #expect(!compared.isEmpty || shape.text?.isEmpty != false, "no line changes the doc comment")
     }
 
     /// The doc comment of `source`'s function `f`, and whether the default
