@@ -147,7 +147,7 @@ with `forEach`. Review this manually because lint cannot prove purity.
 CI writes both logs in a fresh directory under `RUNNER_TEMP`. For a local
 run, write fresh `build.log` and `swiftlint.log` in the checkout root or
 set `STEWARD_LOG_DIR` to an absolute directory and write both files there.
-Run `swift run --package-path Dangerfile Dangerfile --base origin/main`
+Before publishing, run `swift run --package-path Dangerfile Dangerfile --base origin/main`
 on the committed head. Inspect warnings even when the command succeeds.
 
 CI (`.github/workflows/ci.yml`) runs on every pull request, on each push
