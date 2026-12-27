@@ -25,45 +25,55 @@ enum Documentation {
     /// line of text; and a doc comment that trails code is in that line's
     /// trailing trivia, not here, where the compiler counts it.
     static func text(of declaration: some SyntaxProtocol, lines: SourceLines) -> String? {
-        // An imperative loop: the run so far, and the line breaks since the
-        // last comment, are the state.
+        let pieces = declaration.leadingTrivia.pieces
+        guard let start = start(in: pieces) else { return nil }
+        // An imperative loop: each piece's offset is the state.
         var run: [Substring] = []
-        var isInRun = false
-        var breaks = 2
         var offset = declaration.position.utf8Offset
-        for piece in declaration.leadingTrivia.pieces {
+        for (index, piece) in pieces.enumerated() {
             defer { offset += piece.sourceLength.utf8Length }
-            let comment: [Substring]
+            guard index >= start else { continue }
             switch piece {
-            case .newlines(let count), .carriageReturns(let count), .carriageReturnLineFeeds(let count):
-                breaks += count
-                continue
             case .docLineComment(let text):
-                comment = [Substring(text.unicodeScalars.dropFirst(3))]
+                run.append(Substring(text.unicodeScalars.dropFirst(3)))
             case .docBlockComment(let text):
-                comment = blockLines(text, column: lines.column(atUTF8Offset: offset))
-            case .blockComment("/**/"):
-                // A plain comment for swift-syntax, but an empty doc comment
-                // for the compiler.
-                comment = []
-            case .lineComment, .blockComment:
-                breaks = 0
-                continue
+                run += blockLines(text, column: lines.column(atUTF8Offset: offset))
             default:
                 continue
             }
-            // A doc comment after a blank line starts a new run.
-            if breaks > 1 { run = [] }
-            run += comment
-            isInRun = true
-            breaks = 0
         }
-        guard isInRun else { return nil }
         let indentation = run.first { !$0.isEmpty }.map(\.indentation) ?? 0
         let unindented = run.map { Substring($0.unicodeScalars.dropFirst(Swift.min(indentation, $0.indentation))) }
         let isBlank = { (line: Substring) in line.unicodeScalars.allSatisfy(\.isIndentation) }
         let lastText = unindented.lastIndex { !isBlank($0) } ?? -1
         return unindented.prefix(lastText + 1).drop(while: isBlank).joined(separator: "\n")
+    }
+
+    /// The index in `pieces`, the trivia before a declaration's first
+    /// token, of the first comment of its doc comment, or nil when it has
+    /// none.
+    static func start(in pieces: [TriviaPiece]) -> Int? {
+        // An imperative loop: the line breaks since the last comment are
+        // the state.
+        var start: Int?
+        var breaks = 0
+        for (index, piece) in pieces.enumerated() {
+            switch piece {
+            case .newlines(let count), .carriageReturns(let count), .carriageReturnLineFeeds(let count):
+                breaks += count
+            // `/**/` is a plain comment for swift-syntax, but an empty doc
+            // comment for the compiler.
+            case .docLineComment, .docBlockComment, .blockComment("/**/"):
+                // A doc comment after a blank line starts a new run.
+                if start == nil || breaks > 1 { start = index }
+                breaks = 0
+            case .lineComment, .blockComment:
+                breaks = 0
+            default:
+                continue
+            }
+        }
+        return start
     }
 
     /// The lines of a `/** */` comment that starts at `column`, without its

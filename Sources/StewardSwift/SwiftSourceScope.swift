@@ -31,15 +31,23 @@
 /// A unit counts as changed when the pull request adds or rewrites one of
 /// its lines, or deletes lines inside it or directly above its first line:
 /// `changedLineNumbers.overlaps(lineRange) || lineNumbersAfterDeletions.overlaps(lineRange)`.
-/// Its lines, for this test only, run from the comment lines directly
-/// above it, with no blank line between, so that a pull request that edits
-/// only a doc comment changes what it documents; a model value's own
-/// `lineRange` starts at its first attribute or modifier.
+/// Its lines, for this test only, run from its doc comment, so that a pull
+/// request that edits only that changes what it documents, and from the
+/// comment lines directly above it, with no blank line between; a model
+/// value's own `lineRange` starts at its first attribute or modifier. The
+/// doc comment is the one `documentation` reads, as the compiler attaches
+/// it: blank lines and plain comments below it don't detach it.
 ///
 /// That test has a known false positive: a deletion directly above a unit
 /// marks it whatever was deleted, an attribute of its own or the whole
 /// function before it, since only the base's text could tell. A deletion
 /// directly below a unit's last line doesn't mark it.
+///
+/// It has a known false negative too: a doc comment with a blank line
+/// between it and its declaration, deleted whole or made a plain comment,
+/// doesn't mark the declaration when the blank line stays. What's left
+/// looks as it does when an import or a property is deleted there, which
+/// is far more common.
 ///
 /// A finding with no line, with no location at all, or about another
 /// file is kept in every scope: a scope narrows by line, and such a

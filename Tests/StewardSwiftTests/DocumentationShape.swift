@@ -29,6 +29,8 @@ struct DocumentationShape: Sendable, CustomTestStringConvertible {
         Self(source: "public func NAME() {}", text: nil),
         Self(source: "// A plain comment.\npublic func NAME() {}", text: nil),
         Self(source: "/// A\n\npublic func NAME() {}", text: "A"),
+        Self(source: "/** A */\n\npublic func NAME() {}", text: "A "),
+        Self(source: "/// A\n\n@available(*, deprecated)\npublic func NAME() {}", text: "A"),
         Self(source: "/// A\n// plain\npublic func NAME() {}", text: "A"),
         Self(source: "/// A\n\n\n// plain\n\npublic func NAME() {}", text: "A"),
         Self(source: "/// A\n/* plain */\npublic func NAME() {}", text: "A"),
