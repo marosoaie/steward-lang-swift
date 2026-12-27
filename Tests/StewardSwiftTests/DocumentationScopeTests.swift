@@ -1,6 +1,6 @@
-@testable import StewardSwift
 import StewardTesting
 import Testing
+@testable import StewardSwift
 
 /// Which changes to the comments above a declaration mark it, against what
 /// the compiler attaches to it.
@@ -22,7 +22,7 @@ struct DocumentationScopeTests {
             // with the blank line below it.
             ("/// A\n\n/// B\n\nfunc f() {}\n", "/// A\n\nfunc f() {}\n"),
             ("/// A\n\nfunc f() {}\n", "func f() {}\n"),
-        ]
+        ],
     )
     func attached(base: String, head: String) async throws {
         #expect(try await SwiftSourceScopeTests.kept(.changedDeclarations, from: base, to: head) == ["f"])
@@ -39,7 +39,7 @@ struct DocumentationScopeTests {
             // Deleted, with the blank line left behind.
             ("// A\n\nfunc f() {}\n", "\nfunc f() {}\n"),
             ("import A\nimport B\n\nfunc f() {}\n", "import A\n\nfunc f() {}\n"),
-        ]
+        ],
     )
     func detached(base: String, head: String) async throws {
         #expect(try await SwiftSourceScopeTests.kept(.changedDeclarations, from: base, to: head).isEmpty)
@@ -49,7 +49,7 @@ struct DocumentationScopeTests {
     // deleted import or plain comment leaves too, as `detached` has it.
     @Test(
         "a whole doc comment deleted from above a blank line, or made a plain one, is the known false negative",
-        arguments: ["\nfunc f() {}\n", "// A\n\nfunc f() {}\n"]
+        arguments: ["\nfunc f() {}\n", "// A\n\nfunc f() {}\n"],
     )
     func deletedWhole(head: String) async throws {
         let kept = try await SwiftSourceScopeTests.kept(.changedDeclarations, from: "/// A\n\nfunc f() {}\n", to: head)
@@ -61,7 +61,10 @@ struct DocumentationScopeTests {
         let base = "/// Header.\n\nimport A\n\n/// Note.\n\nprint(1)\n"
         let head = base.replacing("Header", with: "Heading").replacing("Note", with: "Notes")
         let kept = try await SwiftSourceScopeTests.kept(
-            .changedDeclarations, from: base, to: head, by: SwiftSourceScopeTests.lines(7)
+            .changedDeclarations,
+            from: base,
+            to: head,
+            by: SwiftSourceScopeTests.lines(7),
         )
         #expect(kept == ["1", "5"])
     }
@@ -72,7 +75,10 @@ struct DocumentationScopeTests {
         let head = base.replacing("/// A", with: "/// C")
         #expect(try await SwiftSourceScopeTests.kept(.changedTypes, from: base, to: head) == ["a"])
         let types = try await SwiftSourceScopeTests.kept(
-            .changedDeclarations, from: base, to: head, by: SwiftSourceScopeTests.everyType
+            .changedDeclarations,
+            from: base,
+            to: head,
+            by: SwiftSourceScopeTests.everyType,
         )
         #expect(types == ["S"])
     }
@@ -81,7 +87,7 @@ struct DocumentationScopeTests {
     // this holds the scope to what the compiler attaches.
     @Test(
         "a line added to a doc comment, or deleted from it, marks its declaration, in every shape the compiler reads",
-        arguments: DocumentationShape.all
+        arguments: DocumentationShape.all,
     )
     func everyLine(shape: DocumentationShape) throws {
         let source = shape.source(naming: "f") + "\n"
@@ -91,9 +97,10 @@ struct DocumentationScopeTests {
             var others = lines
             others.remove(at: index)
             let without = others.joined(separator: "\n")
-            guard let (with, keepsAdded) = try Self.reading(source, line: index + 1),
-                  let (text, keepsDeleted) = try Self.reading(without, line: index + 1, isDeletion: true),
-                  with != text
+            guard
+                let (with, keepsAdded) = try Self.reading(source, line: index + 1),
+                let (text, keepsDeleted) = try Self.reading(without, line: index + 1, isDeletion: true),
+                with != text
             else { return false }
             let line = "line \(index + 1), \(lines[index].debugDescription)"
             // A blank line added above a doc comment can cut one off it,
@@ -114,7 +121,7 @@ struct DocumentationScopeTests {
     private static func reading(
         _ source: String,
         line: Int,
-        isDeletion: Bool = false
+        isDeletion: Bool = false,
     ) throws -> (documentation: String?, isKept: Bool)? {
         let file = try Sample.file(source)
         guard !file.syntax.hasError, let function = file.functions.first(where: { $0.name == "f" }) else { return nil }
@@ -124,9 +131,9 @@ struct DocumentationScopeTests {
                 path: file.path,
                 contents: Array(source.utf8),
                 changedLineNumbers: LineRangeSet(isDeletion ? [] : [line...line]),
-                lineNumbersAfterDeletions: LineRangeSet(isDeletion ? [line...line] : [])
+                lineNumbersAfterDeletions: LineRangeSet(isDeletion ? [line...line] : []),
             ),
-            scope: .changedDeclarations
+            scope: .changedDeclarations,
         )
         return (function.documentation, scoped.keeps(.message("", at: function.location)))
     }
