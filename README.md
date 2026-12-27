@@ -419,8 +419,9 @@ static let flagParameters = Rule.swiftSource("Flag parameters") { file in
 
 A public function has a doc comment: its `documentation` is the text,
 read as the compiler reads it, or nil when it has none. Like the public
-initializers, it keeps the default scope, with the same gap, and one
-more: a requirement of a protocol that becomes public:
+initializers, it keeps the default scope, with the same gap, and two
+more: a requirement of a protocol that becomes public, and a doc comment
+deleted from above a blank line that stays:
 
 <!-- README: documented-public-api -->
 ```swift
@@ -503,10 +504,13 @@ member, a function at any depth) or a statement at the top of the file; a
 line in a function's body belongs to the function, and `#if` doesn't
 count. It changed when the pull request added or rewrote one of its
 lines, its doc comment and the comment lines directly above it included,
-or deleted lines inside it or directly above it. That last part marks a
-declaration whatever was deleted above it, the whole function before it
-too: only the base's text could tell. A finding with no line, such as one
-about the file's name, is kept in every scope.
+or deleted lines inside it or directly above it. Its doc comment is the
+one the compiler attaches, blank lines between the two or not. A deletion
+directly above marks a declaration whatever was deleted, the whole
+function before it too: only the base's text could tell. For the same
+reason, a doc comment deleted whole from above a blank line that stays
+marks nothing. A finding with no line, such as one about the file's name,
+is kept in every scope.
 
 ## Files a rule doesn't check
 

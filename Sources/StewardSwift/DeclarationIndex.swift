@@ -11,8 +11,8 @@ import SwiftSyntax
 /// isn't one: its tokens and lines belong to the unit around it.
 struct DeclarationIndex: Sendable {
     struct Unit: Sendable {
-        /// From the comment lines directly above the unit, with no blank
-        /// line between, to its last token.
+        /// From the unit's doc comment and the comment lines directly above
+        /// it, with no blank line between, to its last token.
         var lineRange: ClosedRange<Int>
         /// For a type or an extension, the lines inside its braces, from
         /// the one after the line of `{` to the line of `}`; nil for any
@@ -129,17 +129,24 @@ struct DeclarationIndex: Sendable {
         return (units, owners)
     }
 
-    /// The lines of `node`, from the comments directly above it, its doc
-    /// comment among them, to its last token: a pull request that edits
-    /// only a doc comment changes what it documents.
+    /// The lines of `node`, from its doc comment and the comments directly
+    /// above that, or above `node` when it has none, to its last token: a
+    /// pull request that edits only a doc comment changes what it
+    /// documents. Blank lines and plain comments between the two don't
+    /// detach a doc comment, as `Documentation` reads it; a statement and
+    /// an `import` have none.
     private static func commentedLineRange(of node: Syntax, in lines: SourceLines) -> ClosedRange<Int> {
         let tokens = lines.lineRange(of: node)
-        // Back from the first token: comments, separated by one line break
-        // at most, and the spaces around them.
+        let pieces = node.leadingTrivia.pieces
+        let isDocumentable = node.is(DeclSyntax.self) && !node.is(ImportDeclSyntax.self)
+        let documentation = isDocumentable ? Documentation.start(in: pieces) : nil
+        // Back from the first token: everything down from the doc comment,
+        // then comments, separated by one line break at most, and the
+        // spaces around them.
         var offset = node.positionAfterSkippingLeadingTrivia.utf8Offset
         var firstComment: Int?
         var breaks = 0
-        for piece in node.leadingTrivia.pieces.reversed() {
+        for (index, piece) in pieces.enumerated().reversed() {
             offset -= piece.sourceLength.utf8Length
             if piece.isComment {
                 firstComment = offset
@@ -154,7 +161,7 @@ struct DeclarationIndex: Sendable {
             default:
                 breaks = 2
             }
-            if breaks > 1 {
+            if breaks > 1, index < documentation ?? pieces.count {
                 break
             }
         }

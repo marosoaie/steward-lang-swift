@@ -44,7 +44,8 @@ static let valueTypes = Rule.swiftSource("Value types", in: "Sources/**/*.swift"
 Every public type and function carries a doc comment. It keeps the
 default scope, so a declaration that the extension around it makes public
 is missed when only the extension's header changes, as is a requirement
-of a protocol that becomes public; `.changedTypes`
+of a protocol that becomes public, and a declaration whose doc comment is
+deleted from above a blank line that stays; `.changedTypes`
 would catch that, but would report every top-level public type whenever
 its file changed (the README's [worked rules](../README.md#worked-rules)
 weigh the same choice):
