@@ -83,13 +83,22 @@ jobs:
           path: ~/Library/Caches/steward-lang-swift-tests
           key: corpus-${{ runner.os }}-${{ hashFiles('Tests/StewardSwiftTests/Corpus.swift') }}
 
+      - name: Create diagnostic directory outside the checkout
+        id: logs
+        shell: bash
+        run: |
+          directory=$(mktemp -d "${RUNNER_TEMP:?}/steward-logs.XXXXXX")
+          echo "directory=$directory" >> "$GITHUB_OUTPUT"
+
       # SwiftPM doesn't pass -warnings-as-errors on to dependencies, whose
       # warnings it suppresses. The log is for Steward's diagnostics rule.
       - name: Build
+        env:
+          STEWARD_LOG_DIR: ${{ steps.logs.outputs.directory }}
         shell: bash
         run: |
           set -o pipefail
-          swift build --build-tests -Xswiftc -warnings-as-errors 2>&1 | tee build.log
+          swift build --build-tests -Xswiftc -warnings-as-errors 2>&1 | tee "${STEWARD_LOG_DIR:?}/build.log"
 
       - name: Save the build cache
         if: steps.build-key.outputs.key != steps.build-cache.outputs.cache-matched-key
@@ -114,11 +123,13 @@ jobs:
         run: scripts/install-style-tools
 
       - name: Check formatting and lint
-        if: ${{ !cancelled() && steps.style-tools.outcome == 'success' }}
+        env:
+          STEWARD_LOG_DIR: ${{ steps.logs.outputs.directory }}
+        if: ${{ !cancelled() && steps.logs.outcome == 'success' && steps.style-tools.outcome == 'success' }}
         run: |
           set -o pipefail
           # Keep the plain diagnostics for Steward even if the build failed.
-          if ! scripts/style | tee swiftlint.log; then
+          if ! scripts/style | tee "${STEWARD_LOG_DIR:?}/swiftlint.log"; then
             swiftlint lint --quiet --strict --reporter github-actions-logging
             exit 1
           fi
@@ -129,7 +140,9 @@ jobs:
       # rules. Pinned to a release: steward-action is at 0.x.
       # An install failure already fails the job. Skip the report without a real lint log.
       - name: Steward
-        if: ${{ !cancelled() && steps.style-tools.outcome == 'success' && github.event_name == 'pull_request' }}
+        env:
+          STEWARD_LOG_DIR: ${{ steps.logs.outputs.directory }}
+        if: ${{ !cancelled() && steps.logs.outcome == 'success' && steps.style-tools.outcome == 'success' && github.event_name == 'pull_request' }}
         uses: marosoaie/steward-action@v0.3.0
 
       # The recipes compile and do what docs/recipes.md says, on every event.
