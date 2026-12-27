@@ -1,4 +1,3 @@
-// Private helpers must remain with their consumers.
 import SwiftSyntax
 
 /// A type as it's spelled in the source, such as `[String: Int]` or
@@ -65,6 +64,7 @@ public struct TypeName: Sendable, Hashable, ExpressibleByStringLiteral, CustomSt
     }
 }
 
+// Private helpers must remain with their consumers.
 /// A spelling's scalars as `TypeName` compares them: each run of whitespace
 /// dropped, unless it separates two words, where it's one space.
 private struct ComparableScalars: Sequence, IteratorProtocol { // swiftlint:disable:this one_declaration_per_file

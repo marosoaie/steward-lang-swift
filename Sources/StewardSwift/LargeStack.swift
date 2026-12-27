@@ -1,4 +1,3 @@
-// Private helpers must remain with their consumers.
 import Dispatch
 import Foundation
 import Synchronization
@@ -136,6 +135,7 @@ enum LargeStack {
     }
 }
 
+// Private helpers must remain with their consumers.
 /// How far a `LargeStack.value(timeLimit:gate:reading:then:)` has got.
 private enum HopPhase { // swiftlint:disable:this one_declaration_per_file
     /// The read runs, within the time limit.
@@ -146,6 +146,7 @@ private enum HopPhase { // swiftlint:disable:this one_declaration_per_file
     case abandoned
 }
 
+// Private helpers must remain with their consumers.
 /// What a `LargeStack` thread has done with its work.
 private enum SlotState<Value: Sendable> { // swiftlint:disable:this one_declaration_per_file
     case waiting

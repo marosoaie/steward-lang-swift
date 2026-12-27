@@ -1,4 +1,3 @@
-// The tests decode the oracle’s file-private symbol types directly.
 import Foundation
 import StewardSwift
 import Testing
@@ -163,6 +162,7 @@ enum SymbolGraphOracle {
     }
 }
 
+// The tests decode the oracle’s file-private symbol types directly.
 private struct GraphFile: Decodable { // swiftlint:disable:this one_declaration_per_file
     var symbols: [GraphSymbol]
     var relationships: [GraphRelationship]?
@@ -203,43 +203,52 @@ private struct GraphFile: Decodable { // swiftlint:disable:this one_declaration_
     }
 }
 
+// The tests decode the oracle’s file-private symbol types directly.
 private struct GraphRelationship: Decodable { // swiftlint:disable:this one_declaration_per_file
     var kind: String
     var source: String
     var target: String
 }
 
+// The tests decode the oracle’s file-private symbol types directly.
 private struct GraphKind: Decodable { // swiftlint:disable:this one_declaration_per_file
     var identifier: String
 }
 
+// The tests decode the oracle’s file-private symbol types directly.
 private struct GraphIdentifier: Decodable { // swiftlint:disable:this one_declaration_per_file
     var precise: String
 }
 
+// The tests decode the oracle’s file-private symbol types directly.
 private struct GraphNames: Decodable { // swiftlint:disable:this one_declaration_per_file
     var title: String
 }
 
+// The tests decode the oracle’s file-private symbol types directly.
 private struct GraphPosition: Decodable, Hashable { // swiftlint:disable:this one_declaration_per_file
     var line: Int
     var character: Int?
 }
 
+// The tests decode the oracle’s file-private symbol types directly.
 private struct GraphLocation: Decodable { // swiftlint:disable:this one_declaration_per_file
     var uri: String
     var position: GraphPosition
 }
 
+// The tests decode the oracle’s file-private symbol types directly.
 private struct GraphFragment: Decodable { // swiftlint:disable:this one_declaration_per_file
     var kind: String
     var spelling: String
 }
 
+// The tests decode the oracle’s file-private symbol types directly.
 private struct GraphDocLine: Decodable { // swiftlint:disable:this one_declaration_per_file
     var text: String
 }
 
+// The tests decode the oracle’s file-private symbol types directly.
 private struct GraphDocComment: Decodable { // swiftlint:disable:this one_declaration_per_file
     var lines: [GraphDocLine]
 
@@ -255,6 +264,7 @@ private struct GraphDocComment: Decodable { // swiftlint:disable:this one_declar
     }
 }
 
+// The tests decode the oracle’s file-private symbol types directly.
 private struct GraphSymbol: Decodable { // swiftlint:disable:this one_declaration_per_file
     var kind: GraphKind
     var identifier: GraphIdentifier
@@ -359,6 +369,7 @@ private struct GraphSymbol: Decodable { // swiftlint:disable:this one_declaratio
     }
 }
 
+// The tests decode the oracle’s file-private symbol types directly.
 /// The oracle's own reading of a symbol, which needs no build.
 @Suite("Symbol graph oracle's reading")
 struct SymbolGraphReadingTests { // swiftlint:disable:this one_declaration_per_file

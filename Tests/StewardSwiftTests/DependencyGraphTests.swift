@@ -1,4 +1,3 @@
-// Private helpers must remain with their consumers.
 import StewardSwift
 import StewardTesting
 import SwiftParser
@@ -48,6 +47,7 @@ struct DependencyGraphTests {
     }
 }
 
+// Private helpers must remain with their consumers.
 /// A file that a pull request creates, and the pull request's diff.
 private enum LoaderSample { // swiftlint:disable:this one_declaration_per_file
     static let path = "Sources/App/Loader.swift"

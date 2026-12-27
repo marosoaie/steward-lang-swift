@@ -1,4 +1,3 @@
-// Private helpers must remain with their consumers.
 import Foundation
 import Testing
 
@@ -117,5 +116,6 @@ struct SwiftSourceEndToEndTests {
     }
 }
 
+// Private helpers must remain with their consumers.
 /// A class of the tests' own, whose bundle is the tests'.
 private final class BundleMarker {} // swiftlint:disable:this one_declaration_per_file
