@@ -66,14 +66,17 @@ struct DeclarationIndexTests {
     @Test("what changedDeclarations keeps, changedTypes keeps, on random changes to real files", arguments: 0..<4)
     func nesting(seed: UInt64) throws {
         var generator = SeededGenerator(seed: seed)
-        try Corpus.ownFiles.forEach { corpusFile in
+        // Keep one reproducible sequence of random ranges across files.
+        for corpusFile in try Corpus.ownFiles {
             let file = try SwiftFile(source: corpusFile.source, path: corpusFile.path)
             let count = file.sourceLines.count
             let random = { (generator: inout SeededGenerator) in
-                LineRangeSet((0..<Int.random(in: 0...4, using: &generator)).map { _ in
+                var ranges = LineRangeSet()
+                for _ in 0..<Int.random(in: 0...4, using: &generator) {
                     let start = Int.random(in: 1...count, using: &generator)
-                    return start...min(count, start + Int.random(in: 0...3, using: &generator))
-                })
+                    ranges.insert(start...min(count, start + Int.random(in: 0...3, using: &generator)))
+                }
+                return ranges
             }
             let changed = ChangedFile(
                 path: file.path,

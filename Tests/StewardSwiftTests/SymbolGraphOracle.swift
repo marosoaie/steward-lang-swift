@@ -1,3 +1,4 @@
+// The tests decode the oracle’s file-private symbol types directly.
 import Foundation
 import StewardSwift
 import Testing
@@ -159,7 +160,7 @@ enum SymbolGraphOracle {
     }
 }
 
-private struct GraphFile: Decodable {
+private struct GraphFile: Decodable { // swiftlint:disable:this one_declaration_per_file
     var symbols: [GraphSymbol]
     var relationships: [GraphRelationship]?
 
@@ -199,44 +200,44 @@ private struct GraphFile: Decodable {
     }
 }
 
-private struct GraphRelationship: Decodable {
+private struct GraphRelationship: Decodable { // swiftlint:disable:this one_declaration_per_file
     var kind: String
     var source: String
     var target: String
 }
 
-private struct GraphKind: Decodable {
+private struct GraphKind: Decodable { // swiftlint:disable:this one_declaration_per_file
     var identifier: String
 }
 
-private struct GraphIdentifier: Decodable {
+private struct GraphIdentifier: Decodable { // swiftlint:disable:this one_declaration_per_file
     var precise: String
 }
 
-private struct GraphNames: Decodable {
+private struct GraphNames: Decodable { // swiftlint:disable:this one_declaration_per_file
     var title: String
 }
 
-private struct GraphPosition: Decodable, Hashable {
+private struct GraphPosition: Decodable, Hashable { // swiftlint:disable:this one_declaration_per_file
     var line: Int
     var character: Int?
 }
 
-private struct GraphLocation: Decodable {
+private struct GraphLocation: Decodable { // swiftlint:disable:this one_declaration_per_file
     var uri: String
     var position: GraphPosition
 }
 
-private struct GraphFragment: Decodable {
+private struct GraphFragment: Decodable { // swiftlint:disable:this one_declaration_per_file
     var kind: String
     var spelling: String
 }
 
-private struct GraphDocLine: Decodable {
+private struct GraphDocLine: Decodable { // swiftlint:disable:this one_declaration_per_file
     var text: String
 }
 
-private struct GraphDocComment: Decodable {
+private struct GraphDocComment: Decodable { // swiftlint:disable:this one_declaration_per_file
     var lines: [GraphDocLine]
 
     /// The lines, joined, without whitespace-only lines at the start and
@@ -251,7 +252,7 @@ private struct GraphDocComment: Decodable {
     }
 }
 
-private struct GraphSymbol: Decodable {
+private struct GraphSymbol: Decodable { // swiftlint:disable:this one_declaration_per_file
     var kind: GraphKind
     var identifier: GraphIdentifier
     var names: GraphNames
@@ -337,7 +338,7 @@ private struct GraphSymbol: Decodable {
             // Character by character: the printer joins text such as
             // `() -> (` into one fragment, with the arrow between brackets.
             var previous: Character?
-            fragment.spelling.forEach { character in
+            for character in fragment.spelling {
                 if character == "(" {
                     depth += 1
                 } else if character == ")" {
@@ -355,7 +356,7 @@ private struct GraphSymbol: Decodable {
 
 /// The oracle's own reading of a symbol, which needs no build.
 @Suite("Symbol graph oracle's reading")
-struct SymbolGraphReadingTests {
+struct SymbolGraphReadingTests { // swiftlint:disable:this one_declaration_per_file
     fileprivate static func symbol(_ fragments: [(String, String)], kind: String = "swift.func") throws -> GraphSymbol {
         let json = """
             {"kind": {"identifier": "\(kind)"}, "identifier": {"precise": "s:1f"}, "names": {"title": "f()"},

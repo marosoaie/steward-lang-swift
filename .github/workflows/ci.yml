@@ -108,15 +108,14 @@ jobs:
           STEWARD_SWIFT_ORACLE: "1"
         run: swift test --skip-build --filter SymbolGraphOracle
 
-      # Annotates every violation, and fails the job on any. The first run
-      # writes the default reporter's output for Steward's diagnostics rule.
-      - name: SwiftLint
-        if: ${{ !cancelled() }}
+      - name: Install pinned Swift style tools
+        run: scripts/install-style-tools
+
+      - name: Check formatting and lint
         run: |
-          which swiftlint || brew install swiftlint
-          swiftlint version
-          swiftlint lint --quiet > swiftlint.log || true
-          swiftlint lint --quiet --strict --reporter github-actions-logging
+          set -o pipefail
+          scripts/style | tee swiftlint.log
+          scripts/test-style
 
       # This repository's own Dangerfile/ (docs/recipes.md), which depends on
       # this checkout, so the pull request is checked by its own model and

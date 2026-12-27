@@ -112,10 +112,9 @@ struct DeclarationIndex: Sendable {
             }
             if let token = node.as(TokenSyntax.self) {
                 guard let owner = open.last?.index, token.presence == .present else { continue }
-                lines.lineRange(of: token).forEach { line in
-                    if owners[line].last != owner {
-                        owners[line].append(owner)
-                    }
+                // Record each owner just once per line while walking tokens in order.
+                for line in lines.lineRange(of: token) where owners[line].last != owner {
+                    owners[line].append(owner)
                 }
             } else if isUnit(node, topLevel: topLevel) {
                 units.append(Unit(

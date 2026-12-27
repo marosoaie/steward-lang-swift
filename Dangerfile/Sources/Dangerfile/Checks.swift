@@ -3,7 +3,7 @@ import StewardSwift
 /// The rules Steward checks this repository's pull requests with, in the
 /// order they run and their findings show: the build's and SwiftLint's
 /// diagnostics on the lines a pull request changes, then AGENTS.md's
-/// conventions as Swift rules (Recipes.swift, which docs/recipes.md shows).
+/// conventions as Swift rules (Checks+Recipes.swift, which docs/recipes.md shows).
 ///
 /// ci.yml's macos-tests job runs them through steward-action, which posts
 /// the summary as a comment on the pull request; anywhere else,

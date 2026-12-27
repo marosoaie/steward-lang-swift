@@ -102,7 +102,7 @@ STEWARD_SWIFT_SKIP_NETWORK_TESTS=1 swift test   # offline subset
 STEWARD_SWIFT_ORACLE=1 swift test --filter SymbolGraphOracle   # builds the corpus
 swift run -c release StewardSwiftBenchmark <directory>          # docs/performance.md
 xcodebuild test -scheme steward-lang-swift-Package -destination platform=macOS
-swiftlint lint --quiet             # must print nothing
+scripts/style                      # must print nothing
 swift test --package-path Dangerfile                # this repository's own PR checks' rules
 swift run --package-path Dangerfile Dangerfile --base origin/main   # a dry run of them
 ```
@@ -116,12 +116,36 @@ swift test
 rm Package.resolved                # back to the newest in range
 ```
 
-SwiftLint's configuration (`.swiftlint.yml`, with a `Tests/.swiftlint.yml`
-override) is swift-steward's: it encodes the mechanically checkable parts
-of the style, opts in the functional-preference rules, and allows force
-unwraps in tests only. Keep the whole tree violation-free; CI fails on any
-violation. When a rule fights a deliberate design decision, disable it in
-config or inline, always with a comment saying why.
+Run `scripts/style` before committing and in CI. Use `scripts/style fix` to
+apply formatting and check lint. Run `scripts/test-style` to verify the rules.
+Use SwiftFormat 0.64.8 and SwiftLint 0.65.1. On macOS, install the pinned
+binaries locally with `scripts/install-style-tools`
+and prepend the printed directory to PATH. Upgrade the installer, version
+checks and configuration together. Keep formatting separate from logic changes.
+
+Use four spaces and at most 200 columns. Wrap lists before the first item,
+one per line with trailing commas and balanced closing delimiters. Group
+imports alphabetically by access with testable imports last. Put stored
+property attributes on the preceding line. Keep short guards inline and
+align multiline guard conditions below the keyword with `else` on its own
+line. Keep `} else {` together. Preserve test names and multiline string values.
+
+Give each non-private top-level type its own `Type.swift`. Keep nested
+types with their owner and standalone extensions in `Type+Purpose.swift`.
+Keep private and fileprivate helpers beside their consumers. Never widen
+access to split a file. Explain narrow lint exceptions at the declaration.
+Keep generated files and third-party fixtures out of formatting.
+
+Review higher-order closures in sources and tests for writes to captured
+locals, properties, globals and referenced objects, including indirect
+writes. Never mutate external state in these closures. Prefer transformations
+or an explicit `reduce(into:)` accumulator. Preserve order and streaming.
+Use a documented loop for stateful processing instead of disguising it
+with `forEach`. Review this manually because lint cannot prove purity.
+
+Before publishing, create fresh build.log and swiftlint.log from the build
+and SwiftLint, then run `swift run --package-path Dangerfile Dangerfile --base origin/main`
+on the committed head. Inspect warnings even when the command succeeds.
 
 CI (`.github/workflows/ci.yml`) runs on every pull request, on each push
 to `main`, and weekly on `main`, so that a new dependency release that
@@ -148,7 +172,7 @@ its own, like a user's, but depending on the checkout it sits in
 rules, and the root manifest never sees it. Its rules are the build's and
 SwiftLint's diagnostics on changed lines (from `build.log` and
 `swiftlint.log`, which `macos-tests` writes) and AGENTS.md's conventions
-as Swift rules (`Recipes.swift`). Its `Package.resolved` is committed,
+as Swift rules (`Checks+Recipes.swift`). Its `Package.resolved` is committed,
 so that every run builds the packages it fetches at the same versions; move
 it with `swift package update --package-path Dangerfile` when the root's
 dependencies move. docs/recipes.md shows its rules and docs/model.md the

@@ -80,14 +80,16 @@ struct TypeNameTests {
         ]
         let whitespace = [" ", "  ", "\t", "\n", "\r\n", "\u{A0}", "\u{2003}", " \n\t ", "\u{3000}"]
         var generator = SeededGenerator(seed: 16)
-        let variants = bases.flatMap { base in
-            (0..<12).map { _ in
+        // Draw from one deterministic stream across all bases and mutations.
+        var variants: [String] = []
+        for base in bases {
+            for _ in 0..<12 {
                 var scalars = Array(base.unicodeScalars)
-                (0..<Int.random(in: 1...3, using: &generator)).forEach { _ in
+                for _ in 0..<Int.random(in: 1...3, using: &generator) {
                     let at = Int.random(in: 0...scalars.count, using: &generator)
                     scalars.insert(contentsOf: whitespace.randomElement(using: &generator)!.unicodeScalars, at: at)
                 }
-                return String(String.UnicodeScalarView(scalars))
+                variants.append(String(String.UnicodeScalarView(scalars)))
             }
         }
         let spellings = bases + variants

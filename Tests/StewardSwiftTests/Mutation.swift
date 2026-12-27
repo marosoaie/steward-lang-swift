@@ -1,21 +1,3 @@
-/// SplitMix64: a small, seedable generator, so a failing mutation names a
-/// seed that reproduces it.
-struct SeededGenerator: RandomNumberGenerator {
-    private var state: UInt64
-
-    init(seed: UInt64) {
-        state = seed
-    }
-
-    mutating func next() -> UInt64 {
-        state &+= 0x9E37_79B9_7F4A_7C15
-        var z = state
-        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE5_E9B9
-        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
-        return z ^ (z >> 31)
-    }
-}
-
 /// Edits to a source's bytes, of the kinds that break Swift's structure.
 enum Mutation {
     /// Fragments that open or close a construct, end a line, or aren't
