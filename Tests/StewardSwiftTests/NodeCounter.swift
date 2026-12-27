@@ -1,7 +1,7 @@
 import Dispatch
 import Foundation
-@testable import StewardSwift
 import Synchronization
+@testable import StewardSwift
 
 /// A recursive walk as a rule might write one: swift-syntax's own
 /// `SyntaxAnyVisitor`, which recurses once per level. A class, because

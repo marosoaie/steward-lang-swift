@@ -66,7 +66,7 @@ struct AccessCaps: Sendable {
     private static func cap(
         around node: some SyntaxProtocol,
         typeLevels: [SyntaxIdentifier: AccessLevel.Level],
-        topLevelLists: Set<SyntaxIdentifier>
+        topLevelLists: Set<SyntaxIdentifier>,
     ) -> AccessLevel.Level {
         // `first(where:)` stops at the nearest one: a `compactMap` with
         // `.first` would build the whole list of ancestors to the root.
@@ -87,11 +87,13 @@ struct AccessCaps: Sendable {
     private static func accessLevel(
         of declaration: some SyntaxProtocol,
         modifiers: DeclModifierListSyntax,
-        topLevelLists: Set<SyntaxIdentifier>
+        topLevelLists: Set<SyntaxIdentifier>,
     ) -> AccessLevel {
         // A declaration's item list is its parent's parent.
-        if AccessLevel.Level(writtenIn: modifiers) == nil, let list = declaration.parent?.parent,
-           topLevelLists.contains(list.id) {
+        if
+            AccessLevel.Level(writtenIn: modifiers) == nil,
+            let list = declaration.parent?.parent,
+            topLevelLists.contains(list.id) {
             return AccessLevel(level: .internal, isExplicit: false)
         }
         return AccessLevel(of: declaration, modifiers: modifiers)

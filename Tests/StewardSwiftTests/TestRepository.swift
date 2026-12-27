@@ -29,7 +29,10 @@ struct TestRepository {
             "GIT_COMMITTER_EMAIL": "ada@example.com",
         ])
         let run = try Subprocess.run(
-            URL(fileURLWithPath: "/usr/bin/env"), ["git"] + arguments, environment: environment, in: url
+            URL(fileURLWithPath: "/usr/bin/env"),
+            ["git"] + arguments,
+            environment: environment,
+            in: url,
         )
         guard run.status == 0 else {
             throw SubprocessError("git \(arguments.joined(separator: " ")) exited with \(run.status): \(run.error)")
@@ -45,7 +48,7 @@ struct TestRepository {
             let file = url.appendingPathComponent(path)
             try FileManager.default.createDirectory(
                 at: file.deletingLastPathComponent(),
-                withIntermediateDirectories: true
+                withIntermediateDirectories: true,
             )
             try Data(contents.utf8).write(to: file)
         }
@@ -59,9 +62,23 @@ struct TestRepository {
         // Steward's options for `git diff` (Git+Commands.swift), less those
         // that only matter for attributes, submodules and binary files.
         let diff = try git([
-            "-c", "core.quotePath=true", "-c", "diff.suppressBlankEmpty=false", "diff", "--no-color",
-            "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/", "-M", "--inter-hunk-context=0",
-            "--diff-algorithm=myers", "--indent-heuristic", base, head, "--",
+            "-c",
+            "core.quotePath=true",
+            "-c",
+            "diff.suppressBlankEmpty=false",
+            "diff",
+            "--no-color",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--src-prefix=a/",
+            "--dst-prefix=b/",
+            "-M",
+            "--inter-hunk-context=0",
+            "--diff-algorithm=myers",
+            "--indent-heuristic",
+            base,
+            head,
+            "--",
         ])
         return diff.isEmpty ? diff : diff + "\n"
     }

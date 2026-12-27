@@ -66,7 +66,7 @@ public struct FunctionSignature: Sendable, Hashable {
         returnType: TypeName?,
         genericRequirements: String?,
         isStatic: Bool,
-        access: AccessLevel
+        access: AccessLevel,
     ) {
         self.name = name
         self.genericParameters = genericParameters
@@ -92,7 +92,7 @@ extension FunctionSignature {
                     label: parameter.firstName.tokenKind == .wildcard ? nil : parameter.firstName.unescapedText,
                     type: TypeName(parameter.type),
                     isVariadic: parameter.ellipsis != nil,
-                    defaultValue: parameter.defaultValue.map(\.value.spelling)
+                    defaultValue: parameter.defaultValue.map(\.value.spelling),
                 )
             },
             isAsync: effects?.asyncSpecifier != nil,
@@ -101,7 +101,7 @@ extension FunctionSignature {
             returnType: function.signature.returnClause.map { TypeName($0.type) },
             genericRequirements: function.genericWhereClause?.spelling,
             isStatic: isStatic,
-            access: access
+            access: access,
         )
     }
 }

@@ -1,8 +1,8 @@
 import Foundation
-@testable import StewardSwift
 import StewardTesting
 import Synchronization
 import Testing
+@testable import StewardSwift
 
 /// The two ways a reading and its time limit can race.
 @Suite("A reading's time limit")

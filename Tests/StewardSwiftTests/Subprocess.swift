@@ -14,7 +14,7 @@ struct Subprocess {
         _ executable: URL,
         _ arguments: [String],
         environment: [String: String],
-        in directory: URL
+        in directory: URL,
     ) throws -> Subprocess {
         let process = Process()
         process.executableURL = executable
@@ -47,7 +47,7 @@ struct Subprocess {
             status: process.terminationStatus,
             reason: process.terminationReason,
             output: texts[0],
-            error: texts[1]
+            error: texts[1],
         )
     }
 

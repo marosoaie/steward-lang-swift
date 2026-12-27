@@ -1,7 +1,7 @@
-@testable import StewardSwift
 import SwiftParser
 import SwiftSyntax
 import Testing
+@testable import StewardSwift
 
 /// How the scan reads a character that isn't ASCII, held to the lexer.
 @Suite("Characters that aren't ASCII")
@@ -39,30 +39,41 @@ struct NonASCIICharacterTests {
         (String(repeating: "if a \u{2260} {\n0 }\n\u{2260} ", count: 600) + "a {}\n", .prefixKeywords),
         (
             "let x = a" + String(repeating: " ? a\n\u{2260} a", count: 600) + String(repeating: " : a", count: 600),
-            .conditionalOperators
+            .conditionalOperators,
         ),
         // A byte order mark is trivia; a word glued to a name's character is
         // that name, never a keyword; and a curly-quoted string and an editor
         // placeholder are each one name, whatever they hold.
         (
             "let x = a" + String(repeating: "\n\u{FEFF} ? a", count: 600) + String(repeating: " : a", count: 600),
-            .conditionalOperators
+            .conditionalOperators,
         ),
         ("let x: " + String(repeating: "\u{E9}var -> ", count: 600) + "A", .functionTypes),
         ("let x: " + String(repeating: "var\u{E9} -> ", count: 600) + "A", .functionTypes),
-        ("let x = a" + String(repeating: " ? \u{201C};\u{201D}", count: 600) + String(repeating: " : a", count: 600),
-         .conditionalOperators),
-        ("let x = a" + String(repeating: " ? <#;#>", count: 600) + String(repeating: " : a", count: 600),
-         .conditionalOperators),
+        (
+            "let x = a" + String(repeating: " ? \u{201C};\u{201D}", count: 600) + String(repeating: " : a", count: 600),
+            .conditionalOperators,
+        ),
+        (
+            "let x = a" + String(repeating: " ? <#;#>", count: 600) + String(repeating: " : a", count: 600),
+            .conditionalOperators,
+        ),
         // A combining mark goes on the operator before it, so a word after
         // both is a keyword; an opening curly quote, glued before a word or
         // after one, starts a lexeme of its own.
-        ("let x = " + String(repeating: "if +\u{301}", count: 600) + "a" + String(repeating: " {}", count: 600),
-         .prefixKeywords),
-        ("let x = " + String(repeating: "if\u{201C}a\u{201D} == ", count: 600) + "a"
-            + String(repeating: " {}", count: 600), .prefixKeywords),
-        ("let x = " + String(repeating: "a == \u{201C}if ", count: 600) + "a" + String(repeating: " {}", count: 600),
-         .prefixKeywords),
+        (
+            "let x = " + String(repeating: "if +\u{301}", count: 600) + "a" + String(repeating: " {}", count: 600),
+            .prefixKeywords,
+        ),
+        (
+            "let x = " + String(repeating: "if\u{201C}a\u{201D} == ", count: 600) + "a"
+                + String(repeating: " {}", count: 600),
+            .prefixKeywords,
+        ),
+        (
+            "let x = " + String(repeating: "a == \u{201C}if ", count: 600) + "a" + String(repeating: " {}", count: 600),
+            .prefixKeywords,
+        ),
         // A no-break space unbinds the operator after it, which a block then
         // follows as an operand, not as a statement's.
         ("f(" + String(repeating: "if a + b\u{A0}+ {\n}, ", count: 600), .prefixKeywords),

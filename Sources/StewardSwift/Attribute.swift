@@ -29,7 +29,7 @@ extension Attribute {
         self.init(
             name: attribute.attributeName.spelling,
             arguments: attribute.leftParen == nil ? nil : attribute.arguments?.spelling ?? "",
-            location: Location(path: path, line: lines.line(of: attribute))
+            location: Location(path: path, line: lines.line(of: attribute)),
         )
     }
 

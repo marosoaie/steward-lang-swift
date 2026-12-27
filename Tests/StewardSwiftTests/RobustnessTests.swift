@@ -1,6 +1,6 @@
 import Foundation
-@testable import StewardSwift
 import Testing
+@testable import StewardSwift
 
 /// Real files, whole, cut short and mutated: nothing traps, every parse
 /// takes bounded time, and what's read stays inside the file.
@@ -17,7 +17,7 @@ struct RobustnessTests {
 
     @Test(
         "swift-argument-parser's files read in full, with every written func found",
-        .enabled(if: Corpus.isNetworkAllowed)
+        .enabled(if: Corpus.isNetworkAllowed),
     )
     func argumentParserFiles() async throws {
         let files = try await Corpus.argumentParserFiles()
@@ -28,7 +28,7 @@ struct RobustnessTests {
     @Test(
         "a file cut short anywhere reads without trapping, even inside a character",
         .enabled(if: Corpus.isNetworkAllowed),
-        arguments: 0..<4
+        arguments: 0..<4,
     )
     func truncations(batch: Int) async throws {
         let files = try await Corpus.argumentParserFiles() + Corpus.ownFiles
@@ -47,7 +47,7 @@ struct RobustnessTests {
     @Test(
         "seeded byte mutations of real files read without trapping",
         .enabled(if: Corpus.isNetworkAllowed),
-        arguments: 0..<16
+        arguments: 0..<16,
     )
     func mutations(batch: UInt64) async throws {
         let files = try await Corpus.argumentParserFiles()
@@ -70,7 +70,7 @@ struct RobustnessTests {
             #expect(parsed.syntax.description == file.source, "\(file.path) doesn't read back as written")
             #expect(
                 Invariants.functionsWithWrittenKeyword(in: parsed) == Invariants.writtenFunctionKeywords(in: parsed),
-                "\(file.path): the walk and swift-syntax's tokens disagree"
+                "\(file.path): the walk and swift-syntax's tokens disagree",
             )
         }
     }

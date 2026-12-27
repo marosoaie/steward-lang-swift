@@ -68,14 +68,48 @@ struct PropertyTests {
         // pattern"): a binding with a value, a tuple or `_` lends its type
         // to none before it.
         #expect(properties.mapValues { $0?.type?.spelling } == [
-            "a": "Int", "b": "Int", "c": nil, "d": "Double", "e": "Int", "f": "Int", "g": nil,
-            "h": nil, "i": "Int", "s": nil, "t": "Int", "u": "Int", "w": nil, "x": nil, "y": nil, "z": nil,
-            "j": nil, "k": nil, "l": nil, "m": nil,
+            "a": "Int",
+            "b": "Int",
+            "c": nil,
+            "d": "Double",
+            "e": "Int",
+            "f": "Int",
+            "g": nil,
+            "h": nil,
+            "i": "Int",
+            "s": nil,
+            "t": "Int",
+            "u": "Int",
+            "w": nil,
+            "x": nil,
+            "y": nil,
+            "z": nil,
+            "j": nil,
+            "k": nil,
+            "l": nil,
+            "m": nil,
         ])
         #expect(properties.mapValues { $0?.initialValue } == [
-            "a": nil, "b": nil, "c": "1", "d": nil, "e": nil, "f": nil, "g": "3",
-            "h": nil, "i": "0", "s": nil, "t": "1", "u": nil, "w": nil, "x": nil, "y": nil, "z": nil,
-            "j": nil, "k": nil, "l": nil, "m": nil,
+            "a": nil,
+            "b": nil,
+            "c": "1",
+            "d": nil,
+            "e": nil,
+            "f": nil,
+            "g": "3",
+            "h": nil,
+            "i": "0",
+            "s": nil,
+            "t": "1",
+            "u": nil,
+            "w": nil,
+            "x": nil,
+            "y": nil,
+            "z": nil,
+            "j": nil,
+            "k": nil,
+            "l": nil,
+            "m": nil,
         ])
         #expect(properties.values.allSatisfy { $0?.isStored == true })
         #expect(properties.filter { $0.value?.isConstant == true }.keys.sorted() == ["j", "k", "l", "m"])
@@ -83,7 +117,8 @@ struct PropertyTests {
 
     @Test("every other kind of member has no property details")
     func otherKinds() throws {
-        let members = try #require(try Sample.file("""
+        let members = try #require(try Sample.file(
+            """
             enum Feed {
                 case idle
                 init() { self = .idle }
@@ -93,21 +128,24 @@ struct PropertyTests {
                 struct Nested {}
                 #warning("todo")
             }
-            """).memberBlocks.first).members
+            """,
+        ).memberBlocks.first).members
         #expect(members.count == 7)
         #expect(members.allSatisfy { $0.property == nil })
     }
 
     @Test("a rule finds stored vars in a Sendable struct, and implicitly unwrapped optionals, as issue #16 shows")
     func issueRecipes() throws {
-        let type = try #require(try Sample.file("""
+        let type = try #require(try Sample.file(
+            """
             struct Settings: Sendable {
                 let id: UUID
                 var theme = Theme.system
                 var title: String { "Settings" }
                 var window: Window!
             }
-            """).types.first)
+            """,
+        ).types.first)
         let isSendable = type.inheritedTypes.contains { $0.spelling == "Sendable" }
         let mutable = isSendable
             ? type.members.filter { $0.property?.isStored == true && $0.property?.isConstant == false }

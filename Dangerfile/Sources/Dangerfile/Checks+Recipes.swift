@@ -17,7 +17,7 @@ extension Checks {
             .map { type in
                 .warning(
                     "\(Markdown.codeSpan(type.name)) isn't a value type, and its doc comment doesn't say why.",
-                    at: type.location
+                    at: type.location,
                 )
             }
     }
@@ -51,17 +51,21 @@ extension Checks {
     /// reports on the whole file: a pull request can remove the initializer
     /// from an extension and leave the struct as it was.
     static let publicInitializers = Rule.swiftSource(
-        "Public initializers", in: "Sources/**/*.swift", reporting: .changedFiles
+        "Public initializers",
+        in: "Sources/**/*.swift",
+        reporting: .changedFiles,
     ) { file in
         let hasPublicInitializer = { (members: [Member]) in
             members.contains { $0.kind == .initializer && $0.access.level >= .public }
         }
-        let extended = Set(file.memberBlocks
-            .filter { block in
-                guard case .extension = block.owner else { return false }
-                return hasPublicInitializer(block.members)
-            }
-            .compactMap { $0.syntax.parent.map(qualifiedName(of:)) })
+        let extended = Set(
+            file.memberBlocks
+                .filter { block in
+                    guard case .extension = block.owner else { return false }
+                    return hasPublicInitializer(block.members)
+                }
+                .compactMap { $0.syntax.parent.map(qualifiedName(of:)) },
+        )
         return file.types
             .filter { $0.kind == .struct && $0.access.level >= .public }
             .filter { type in
@@ -92,8 +96,9 @@ extension Checks {
     /// syntax, so a raw or a multiline literal reads as the text it holds.
     static let sentenceTestNames = Rule.swiftSource("Sentence test names", in: "Tests/**/*.swift") { file in
         file.functions.compactMap { function in
-            guard let test = function.attributes.first(where: { $0.name == "Test" }),
-                  !testName(of: function.syntax).contains(" ")
+            guard
+                let test = function.attributes.first(where: { $0.name == "Test" }),
+                !testName(of: function.syntax).contains(" ")
             else { return nil }
             return .warning("Test \(Markdown.codeSpan(function.name)) needs a sentence for a name.", at: test.location)
         }
@@ -104,8 +109,11 @@ extension Checks {
     static func testName(of function: FunctionDeclSyntax) -> String {
         let test = function.attributes.compactMap { $0.as(AttributeSyntax.self) }
             .first { $0.attributeName.trimmedDescription == "Test" }
-        guard case .argumentList(let arguments) = test?.arguments, let first = arguments.first, first.label == nil,
-              let literal = first.expression.as(StringLiteralExprSyntax.self)
+        guard
+            case .argumentList(let arguments) = test?.arguments,
+            let first = arguments.first,
+            first.label == nil,
+            let literal = first.expression.as(StringLiteralExprSyntax.self)
         else { return "" }
         return literal.segments.compactMap { $0.as(StringSegmentSyntax.self)?.content.text }.joined()
     }
@@ -128,7 +136,7 @@ extension Checks {
             .map { plus in
                 .message(
                     "A multiline string literal reads better than literals joined with `+`.",
-                    at: file.location(of: plus)
+                    at: file.location(of: plus),
                 )
             }
     }

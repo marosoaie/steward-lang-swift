@@ -1,8 +1,8 @@
 import Foundation
-@testable import StewardSwift
 import StewardTesting
 import Synchronization
 import Testing
+@testable import StewardSwift
 
 /// What `Rule.swiftSource` does with each file: the log line, skips,
 /// refusals, time limits and errors.
@@ -43,7 +43,7 @@ struct SwiftSourceRuleTests {
 
     @Test(
         "a file with syntax errors is a skip of the rule's kind, and the check never sees it",
-        arguments: [Finding.Kind.warning, .message, .failure]
+        arguments: [Finding.Kind.warning, .message, .failure],
     )
     func syntaxErrors(kind: Finding.Kind) async throws {
         let context = try Self.created(["Sources/Never.swift": Self.broken])
@@ -54,7 +54,7 @@ struct SwiftSourceRuleTests {
 
     @Test(
         "code for a later compiler in an #if compiler block is a skip of the rule's kind, and the rest is checked",
-        arguments: [Finding.Kind.warning, .message, .failure]
+        arguments: [Finding.Kind.warning, .message, .failure],
     )
     func inactiveCompilerBlock(kind: Finding.Kind) async throws {
         let source = """
@@ -74,7 +74,7 @@ struct SwiftSourceRuleTests {
                     code in it isn't checked. Its condition names a compiler version, so it may hold code for \
                     another compiler.
                     """,
-                location: Location(path: "Sources/Later.swift", line: 1)
+                location: Location(path: "Sources/Later.swift", line: 1),
             ),
             .message("a", at: Location(path: "Sources/Later.swift", line: 4)),
         ])
@@ -157,8 +157,10 @@ struct SwiftSourceRuleTests {
         let rule = Rule.swiftSource("Functions", reportingSkipsAs: .message, Self.everyFunction)
         let refusal = SwiftFile.Refusal.nestingTooDeep(.squareBrackets, line: 1, limit: 1 << 22)
         #expect(try await rule.evaluate(context) == [
-            .failure("Rule “Functions” couldn't read `Sources/Never.swift`. \(refusal)",
-                     at: Location(path: "Sources/Never.swift")),
+            .failure(
+                "Rule “Functions” couldn't read `Sources/Never.swift`. \(refusal)",
+                at: Location(path: "Sources/Never.swift"),
+            ),
             .message("a", at: Location(path: "Sources/Z.swift", line: 1)),
         ])
     }
@@ -167,7 +169,10 @@ struct SwiftSourceRuleTests {
     func refusedOnSecondReading() async throws {
         let refusal = Refusal.syntaxTreeTooDeep(depth: 600, limit: 512)
         var reading = SwiftSourceReading(
-            rule: "Functions", scope: .changedDeclarations, skipKind: .message, gate: ParseGate()
+            rule: "Functions",
+            scope: .changedDeclarations,
+            skipKind: .message,
+            gate: ParseGate(),
         ) { _, _ in [.failure("checked")] }
         // The first reading parses; the one past the blocks is refused.
         reading.read = { source, changed, scope in
@@ -177,8 +182,10 @@ struct SwiftSourceRuleTests {
         }
         let context = try Self.created(["Sources/Later.swift": "#if compiler(>=99)\nlet x = ) ]\n#endif\n"])
         #expect(try await Self.rule(reading).evaluate(context) == [
-            .failure("Rule “Functions” couldn't read `Sources/Later.swift`. \(refusal)",
-                     at: Location(path: "Sources/Later.swift")),
+            .failure(
+                "Rule “Functions” couldn't read `Sources/Later.swift`. \(refusal)",
+                at: Location(path: "Sources/Later.swift"),
+            ),
         ])
     }
 
@@ -194,8 +201,11 @@ struct SwiftSourceRuleTests {
         let gate = ParseGate()
         let release = DispatchSemaphore(value: 0)
         var reading = SwiftSourceReading(
-            rule: "Functions", scope: .changedDeclarations, skipKind: .message, gate: gate,
-            timeLimit: .milliseconds(20)
+            rule: "Functions",
+            scope: .changedDeclarations,
+            skipKind: .message,
+            gate: gate,
+            timeLimit: .milliseconds(20),
         ) { _, _ in [.failure("checked")] }
         // A reading that ends only when the test lets it.
         reading.read = { source, changed, scope in
@@ -208,11 +218,11 @@ struct SwiftSourceRuleTests {
         #expect(findings == [
             .failure(
                 "Rule “Functions” couldn't read `Sources/A.swift`. \(Refusal.timedOut(limit: .milliseconds(20)))",
-                at: Location(path: "Sources/A.swift")
+                at: Location(path: "Sources/A.swift"),
             ),
             .failure(
                 "Rule “Functions” couldn't read `Sources/B.swift`. \(Refusal.earlierParseStillRunning)",
-                at: Location(path: "Sources/B.swift")
+                at: Location(path: "Sources/B.swift"),
             ),
         ])
         try await Self.waitUntilOpen(gate)
@@ -222,7 +232,11 @@ struct SwiftSourceRuleTests {
     func slowCheck() async throws {
         let gate = ParseGate()
         let reading = SwiftSourceReading(
-            rule: "Functions", scope: .changedFiles, skipKind: .message, gate: gate, timeLimit: .seconds(1)
+            rule: "Functions",
+            scope: .changedFiles,
+            skipKind: .message,
+            gate: gate,
+            timeLimit: .seconds(1),
         ) { _, _ in
             Thread.sleep(forTimeInterval: 1.5)
             return [.message("slow")]

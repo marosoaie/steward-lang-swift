@@ -69,10 +69,15 @@ extension Rule {
         reporting scope: SwiftSourceScope = .changedDeclarations,
         limit: Int = FileContents.defaultLimit,
         reportingSkipsAs skipKind: Finding.Kind = .failure,
-        _ check: @escaping @Sendable (SwiftFile) throws -> [Finding]
+        _ check: @escaping @Sendable (SwiftFile) throws -> [Finding],
     ) -> Rule {
         swiftSource(
-            name, in: pattern, excluding: excluded, reporting: scope, limit: limit, reportingSkipsAs: skipKind
+            name,
+            in: pattern,
+            excluding: excluded,
+            reporting: scope,
+            limit: limit,
+            reportingSkipsAs: skipKind,
         ) { file, _ in
             try check(file)
         }
@@ -92,11 +97,15 @@ extension Rule {
         reporting scope: SwiftSourceScope = .changedDeclarations,
         limit: Int = FileContents.defaultLimit,
         reportingSkipsAs skipKind: Finding.Kind = .failure,
-        _ check: @escaping @Sendable (SwiftFile, Log) throws -> [Finding]
+        _ check: @escaping @Sendable (SwiftFile, Log) throws -> [Finding],
     ) -> Rule {
         let reading = SwiftSourceReading(rule: name, scope: scope, skipKind: skipKind, gate: .shared, check: check)
         return changedFiles(
-            name, in: pattern, excluding: excluded, limit: limit, reportingSkipsAs: skipKind
+            name,
+            in: pattern,
+            excluding: excluded,
+            limit: limit,
+            reportingSkipsAs: skipKind,
         ) { file, log in
             try await reading.findings(for: file, log: log)
         }

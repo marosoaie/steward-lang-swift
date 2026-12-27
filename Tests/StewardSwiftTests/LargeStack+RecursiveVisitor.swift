@@ -1,7 +1,7 @@
 import Dispatch
 import Foundation
-@testable import StewardSwift
 import Synchronization
+@testable import StewardSwift
 
 extension LargeStack {
     /// `work`'s value, computed on a thread with the 512 KiB stack that

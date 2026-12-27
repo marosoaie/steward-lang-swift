@@ -23,7 +23,7 @@ struct DependencyGraphTests {
         #expect(findings == [
             .failure(
                 "`load` returns `LoadResult`, so it should be `async`.",
-                at: Location(path: LoaderSample.path, line: 3)
+                at: Location(path: LoaderSample.path, line: 3),
             ),
         ])
     }
@@ -41,7 +41,7 @@ struct DependencyGraphTests {
                 .map { function in
                     Finding.failure(
                         "\(Markdown.codeSpan(function.name.text)) returns `LoadResult`, so it should be `async`.",
-                        at: Location(path: path, line: function.startLocation(converter: converter).line)
+                        at: Location(path: path, line: function.startLocation(converter: converter).line),
                     )
                 }
         }

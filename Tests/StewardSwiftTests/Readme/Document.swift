@@ -16,14 +16,14 @@ struct Document {
     static let readme = Source(
         path: "README.md",
         marker: "README",
-        exampleDirectories: ["Tests/ReadmeDangerfile", "Tests/StewardSwiftTests/Readme"]
+        exampleDirectories: ["Tests/ReadmeDangerfile", "Tests/StewardSwiftTests/Readme"],
     )
     /// The recipes are this repository's own Dangerfile's rules, which its
     /// own package compiles and tests.
     static let recipes = Source(
         path: "docs/recipes.md",
         marker: "Recipe",
-        exampleDirectories: ["Dangerfile/Sources/Dangerfile"]
+        exampleDirectories: ["Dangerfile/Sources/Dangerfile"],
     )
 
     /// A fenced block.
@@ -52,7 +52,7 @@ struct Document {
         text = try String(contentsOf: Self.root.appendingPathComponent(source.path), encoding: .utf8)
         blocks = Self.blocks(
             in: text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init),
-            marker: source.marker
+            marker: source.marker,
         )
     }
 
@@ -68,8 +68,9 @@ struct Document {
     /// `<!-- Marker: end -->`.
     func section(_ name: String) throws -> [String] {
         let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
-        guard let start = lines.firstIndex(of: "<!-- \(source.marker): \(name) -->"),
-              let end = lines[start...].firstIndex(of: "<!-- \(source.marker): end -->")
+        guard
+            let start = lines.firstIndex(of: "<!-- \(source.marker): \(name) -->"),
+            let end = lines[start...].firstIndex(of: "<!-- \(source.marker): end -->")
         else { throw SubprocessError("\(source.path) has no section named \(name)") }
         return Array(lines[(start + 1)..<end])
     }
@@ -117,7 +118,7 @@ struct Document {
                     language: String(line.dropFirst(3)),
                     name: previous.flatMap { name(inMarker: $0, marker: marker) },
                     text: "",
-                    line: index + 1
+                    line: index + 1,
                 )
             }
         }

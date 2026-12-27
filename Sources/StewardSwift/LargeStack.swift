@@ -25,7 +25,7 @@ enum LargeStack {
     static func run<Value: Sendable>(
         timeLimit: Duration? = nil,
         gate: ParseGate? = nil,
-        _ work: @escaping @Sendable () -> Value
+        _ work: @escaping @Sendable () -> Value,
     ) -> Value? {
         let slot = Slot<Value>()
         let done = DispatchSemaphore(value: 0)
@@ -76,7 +76,7 @@ enum LargeStack {
         timeLimit: Duration,
         gate: ParseGate,
         reading read: @escaping @Sendable () -> Read,
-        then use: @escaping @Sendable (Read) -> Value
+        then use: @escaping @Sendable (Read) -> Value,
     ) async -> Value? {
         await withCheckedContinuation { (continuation: CheckedContinuation<Value?, Never>) in
             let hop = Hop()

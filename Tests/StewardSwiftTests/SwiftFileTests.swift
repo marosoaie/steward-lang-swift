@@ -40,10 +40,22 @@ struct SwiftFileTests {
             #endif
             """)
         #expect(functions.map(\.name) == [
-            "topLevel", "nested", "deeper", "inClosure", "inLocalType",
-            "inStruct", "staticInStruct", "inClass", "inEnum", "inActor", "inExtension",
-            "requirement", "staticRequirement",
-            "onMacOS", "onLinux", "elsewhere",
+            "topLevel",
+            "nested",
+            "deeper",
+            "inClosure",
+            "inLocalType",
+            "inStruct",
+            "staticInStruct",
+            "inClass",
+            "inEnum",
+            "inActor",
+            "inExtension",
+            "requirement",
+            "staticRequirement",
+            "onMacOS",
+            "onLinux",
+            "elsewhere",
         ])
     }
 
@@ -77,7 +89,7 @@ struct SwiftFileTests {
             "}}}} func g() {}",
             "",
             "\u{FEFF}func bom() {}",
-        ]
+        ],
     )
     func invalidSource(source: String) throws {
         let file = try Sample.file(source)
@@ -105,7 +117,7 @@ struct SwiftFileTests {
             ("\n\n\nfunc a() {}", [4]),
             ("/* a\n comment */ func a() {}", [2]),
             ("let s = \"\"\"\n\n\"\"\"\nfunc a() {}", [4]),
-        ]
+        ],
     )
     func lineCounting(source: String, lineNumbers: [Int]) throws {
         #expect(try Sample.functions(in: source).map(\.location.line) == lineNumbers)

@@ -107,7 +107,7 @@ extension FunctionDeclaration {
             access: caps.accessLevel(of: function, modifiers: function.modifiers),
             isStatic: function.modifiers.contains {
                 $0.name.tokenKind == .keyword(.static) || $0.name.tokenKind == .keyword(.class)
-            }
+            },
         )
         name = signature.name
         access = signature.access

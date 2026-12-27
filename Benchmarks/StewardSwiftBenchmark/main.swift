@@ -31,7 +31,7 @@ let sources = (FileManager.default.enumerator(at: root, includingPropertiesForKe
     .map { url in
         Source(
             path: String(url.standardizedFileURL.path.dropFirst(root.path.count + 1)),
-            text: String(decoding: (try? Data(contentsOf: url)) ?? Data(), as: UTF8.self)
+            text: String(decoding: (try? Data(contentsOf: url)) ?? Data(), as: UTF8.self),
         )
     }
     .sorted { $0.bytes > $1.bytes }
@@ -74,8 +74,10 @@ sources.prefix(largest).forEach { source in
         _ = SourceFileSyntax.parse(from: &parser)
     }
     let read = median { _ = try? SwiftFile(source: source.text, path: source.path) }
-    print("| `\(source.path)` | \(source.bytes / 1_000) | \(milliseconds(parse)) | \(milliseconds(read)) "
-        + "| \(megabytesPerSecond(bytes: source.bytes, read)) |")
+    print(
+        "| `\(source.path)` | \(source.bytes / 1_000) | \(milliseconds(parse)) | \(milliseconds(read)) "
+            + "| \(megabytesPerSecond(bytes: source.bytes, read)) |",
+    )
 }
 
 let totalBytes = sources.map(\.bytes).reduce(0, +)
@@ -85,5 +87,7 @@ let refused = sources.count { source in
 }
 let whole = start.duration(to: clock.now)
 print("")
-print("All \(sources.count) files, \(totalBytes / 1_000) KB: \(milliseconds(whole)) ms once each, "
-    + "\(megabytesPerSecond(bytes: totalBytes, whole)) MB/s, \(refused) refused.")
+print(
+    "All \(sources.count) files, \(totalBytes / 1_000) KB: \(milliseconds(whole)) ms once each, "
+        + "\(megabytesPerSecond(bytes: totalBytes, whole)) MB/s, \(refused) refused.",
+)

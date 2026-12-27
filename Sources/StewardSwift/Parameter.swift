@@ -32,7 +32,7 @@ public struct Parameter: Sendable, Hashable {
         type: TypeName,
         isVariadic: Bool,
         defaultValue: String?,
-        location: Location
+        location: Location,
     ) {
         self.label = label
         self.name = name
@@ -52,7 +52,7 @@ extension Parameter {
             type: TypeName(parameter.type),
             isVariadic: parameter.ellipsis != nil,
             defaultValue: parameter.defaultValue.map(\.value.spelling),
-            location: Location(path: path, line: lines.line(of: parameter))
+            location: Location(path: path, line: lines.line(of: parameter)),
         )
     }
 }

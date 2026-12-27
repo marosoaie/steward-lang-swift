@@ -61,8 +61,9 @@ extension NestingScanner {
         while start > 0 {
             if NestingScan.operatorBytes.contains(bytes[start - 1]) {
                 start -= 1
-            } else if let character = nonASCIICharacter(endingAt: start),
-                      [.operatorCharacter, .mark].contains(character.kind) {
+            } else if
+                let character = nonASCIICharacter(endingAt: start),
+                [.operatorCharacter, .mark].contains(character.kind) {
                 start = character.start
             } else {
                 break
@@ -79,8 +80,11 @@ extension NestingScanner {
         // own. What's left is a postfix operator, but for `=` and `->`.
         var first = start
         // Imperative: past the marks on the name, a character at a time.
-        while before.continuesWord, first < end, bytes[first] >= 0x80,
-              NonASCIICharacter.read(in: bytes, at: first).kind == .mark {
+        while
+            before.continuesWord,
+            first < end,
+            bytes[first] >= 0x80,
+            NonASCIICharacter.read(in: bytes, at: first).kind == .mark {
             first += NonASCIICharacter.read(in: bytes, at: first).length
         }
         let rest = bytes[first..<end].drop { $0 == UInt8(ascii: "!") || $0 == UInt8(ascii: "?") }

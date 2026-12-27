@@ -38,7 +38,9 @@ extension Checks {
     // README: testable-imports
     /// No `@testable import` outside `Tests/`.
     static let testableImports = Rule.swiftSource(
-        "Testable imports", excluding: "Tests/**", reporting: .changedFiles
+        "Testable imports",
+        excluding: "Tests/**",
+        reporting: .changedFiles,
     ) { file in
         file.imports
             .filter { $0.attributes.contains { $0.name == "testable" } }

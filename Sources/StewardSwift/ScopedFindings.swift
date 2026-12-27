@@ -36,8 +36,10 @@ struct ScopedFindings: Sendable {
         // file, is about what no line of this file holds. Paths compare by
         // their bytes, as git tells them apart: `==` takes a name's
         // precomposed and decomposed spellings for one.
-        guard scope != .changedFiles, let location = finding.location,
-              location.path.utf8.elementsEqual(path.utf8)
+        guard
+            scope != .changedFiles,
+            let location = finding.location,
+            location.path.utf8.elementsEqual(path.utf8)
         else { return nil }
         return location.line
     }
@@ -71,7 +73,7 @@ extension ScopedFindings {
             changedLineNumbers: changed.changedLineNumbers,
             lineNumbersAfterDeletions: changed.lineNumbersAfterDeletions,
             index: DeclarationIndex(file: file),
-            lineCount: file.sourceLines.count
+            lineCount: file.sourceLines.count,
         )
     }
 }

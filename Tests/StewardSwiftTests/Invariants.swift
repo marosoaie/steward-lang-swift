@@ -36,19 +36,19 @@ enum Invariants {
             #expect(
                 valid.contains(lineRange.lowerBound) && valid.contains(lineRange.upperBound),
                 "\(function.name)'s lines \(lineRange) are outside 1...\(lineCount)",
-                sourceLocation: sourceLocation
+                sourceLocation: sourceLocation,
             )
             #expect(function.location.path == file.path, sourceLocation: sourceLocation)
             #expect(
                 lineRange.contains(function.location.line ?? 0),
                 "\(function.name) at \(function.location) is outside its lines \(lineRange)",
-                sourceLocation: sourceLocation
+                sourceLocation: sourceLocation,
             )
             let parts = function.parameters.map(\.location) + function.attributes.map(\.location)
             #expect(
                 parts.allSatisfy { lineRange.contains($0.line ?? 0) && $0.path == file.path },
                 "\(function.name)'s parameters or attributes are outside its lines \(lineRange)",
-                sourceLocation: sourceLocation
+                sourceLocation: sourceLocation,
             )
         }
     }
@@ -58,7 +58,7 @@ enum Invariants {
     static func checkDeclarations(
         _ file: SwiftFile,
         source: String,
-        sourceLocation: Testing.SourceLocation = #_sourceLocation
+        sourceLocation: Testing.SourceLocation = #_sourceLocation,
     ) {
         let lineCount = source.utf8.reduce(1) { $1 == UInt8(ascii: "\n") ? $0 + 1 : $0 }
         let valid = 1...lineCount
@@ -68,7 +68,7 @@ enum Invariants {
                 valid.contains(lineRange.lowerBound) && valid.contains(lineRange.upperBound)
                     && lineRange.contains(location.line ?? 0) && location.path == file.path,
                 "\(what) at \(location) is outside its lines \(lineRange) or the file's 1...\(lineCount)",
-                sourceLocation: sourceLocation
+                sourceLocation: sourceLocation,
             )
         }
         file.memberBlocks.forEach { block in
@@ -80,7 +80,7 @@ enum Invariants {
                         && sequence(first: Syntax(member.syntax), next: \.parent).contains { $0.id == block.syntax.id }
                 },
                 "a member of \(block.owner) is outside its block's lines \(block.lineRange) or its node",
-                sourceLocation: sourceLocation
+                sourceLocation: sourceLocation,
             )
             #expect(
                 block.members.allSatisfy { member in
@@ -89,7 +89,7 @@ enum Invariants {
                     }
                 },
                 "an attribute of a member of \(block.owner) is outside the member's lines",
-                sourceLocation: sourceLocation
+                sourceLocation: sourceLocation,
             )
             #expect(
                 block.functions.map(\.name) == functionMembers.map(\.name)
@@ -97,12 +97,12 @@ enum Invariants {
                     && block.functions.map(\.documentation) == functionMembers.map(\.documentation)
                     && block.functions.map(\.modifiers) == functionMembers.map(\.modifiers),
                 "\(block.owner)'s functions and function members disagree",
-                sourceLocation: sourceLocation
+                sourceLocation: sourceLocation,
             )
         }
         #expect(
             file.imports.allSatisfy { valid.contains($0.location.line ?? 0) && $0.location.path == file.path },
-            sourceLocation: sourceLocation
+            sourceLocation: sourceLocation,
         )
         #expect(file.topLevelMembers.allSatisfy(isAtTheTop), "a top-level member isn't", sourceLocation: sourceLocation)
     }

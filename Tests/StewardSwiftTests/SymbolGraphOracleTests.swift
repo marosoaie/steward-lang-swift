@@ -44,7 +44,7 @@ struct SymbolGraphOracleTests {
         }
         #expect(
             differences.isEmpty,
-            "\(differences.count) differences:\n\(differences.prefix(40).joined(separator: "\n"))"
+            "\(differences.count) differences:\n\(differences.prefix(40).joined(separator: "\n"))",
         )
     }
 
@@ -61,7 +61,7 @@ struct SymbolGraphOracleTests {
         }
         #expect(
             differences.isEmpty,
-            "\(differences.count) differences:\n\(differences.prefix(40).joined(separator: "\n"))"
+            "\(differences.count) differences:\n\(differences.prefix(40).joined(separator: "\n"))",
         )
     }
 
@@ -114,7 +114,7 @@ struct SymbolGraphOracleTests {
         #expect(globals == 6 && bound == 2, "\(globals) globals read, \(bound) bound by statements")
         #expect(
             differences.isEmpty,
-            "\(differences.count) differences:\n\(differences.prefix(40).joined(separator: "\n"))"
+            "\(differences.count) differences:\n\(differences.prefix(40).joined(separator: "\n"))",
         )
     }
 
@@ -124,8 +124,10 @@ struct SymbolGraphOracleTests {
     /// doesn't (the corpus has two, in Examples/roll/main.swift).
     static func isBoundByStatement(_ expected: SymbolGraphOracle.Documented, in file: SwiftFile) -> Bool {
         expected.kind == "swift.var" && file.syntax.statements.contains { item in
-            guard !item.item.is(DeclSyntax.self), let first = file.location(of: item).line,
-                  let last = item.lastToken(viewMode: .sourceAccurate).flatMap({ file.location(of: $0).line })
+            guard
+                !item.item.is(DeclSyntax.self),
+                let first = file.location(of: item).line,
+                let last = item.lastToken(viewMode: .sourceAccurate).flatMap({ file.location(of: $0).line })
             else { return false }
             return (first...last).contains(expected.line)
         }
@@ -146,11 +148,11 @@ struct SymbolGraphOracleTests {
         let lowered = read.map(\.lowered).reduce(0, +)
         #expect(
             compared > 1_000 && inExtensions > 100 && lowered > 0,
-            "compared \(compared), in extensions \(inExtensions), lowered by the types around them \(lowered)"
+            "compared \(compared), in extensions \(inExtensions), lowered by the types around them \(lowered)",
         )
         #expect(
             differences.isEmpty,
-            "\(differences.count) differences:\n\(differences.prefix(40).joined(separator: "\n"))"
+            "\(differences.count) differences:\n\(differences.prefix(40).joined(separator: "\n"))",
         )
     }
 
@@ -177,9 +179,9 @@ struct SymbolGraphOracleTests {
         let values: [Levels] =
             file.functions.filter { atLine($0.location, $0.name) }
                 .map { Levels(syntax: Syntax($0.syntax), declared: $0.access.level, effective: $0.effectiveAccess) }
-            + file.types.filter { atLine($0.location, $0.name) }
+                + file.types.filter { atLine($0.location, $0.name) }
                 .map { Levels(syntax: Syntax($0.syntax), declared: $0.access.level, effective: $0.effectiveAccess) }
-            + (file.memberBlocks.flatMap(\.members) + file.topLevelMembers).filter { atLine($0.location, $0.name) }
+                + (file.memberBlocks.flatMap(\.members) + file.topLevelMembers).filter { atLine($0.location, $0.name) }
                 .map { Levels(syntax: Syntax($0.syntax), declared: $0.access.level, effective: $0.effectiveAccess) }
         guard !values.isEmpty else {
             return EffectiveRead(differences: ["\(expected): not read"])
@@ -195,7 +197,7 @@ struct SymbolGraphOracleTests {
             compared: compared.count,
             inExtensions: values.count - compared.count,
             lowered: compared.filter { $0.effective < $0.declared }.count,
-            differences: differences
+            differences: differences,
         )
     }
 
@@ -213,7 +215,7 @@ struct SymbolGraphOracleTests {
     static func propertyDifference(
         _ property: Member.Property,
         of member: Member,
-        _ expected: SymbolGraphOracle.Documented
+        _ expected: SymbolGraphOracle.Documented,
     ) -> String? {
         let isConstant: Bool = expected.keywords.contains("let")
         let showsStorage = !expected.declaration.hasPrefix("@")

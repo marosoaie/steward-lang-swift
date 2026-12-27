@@ -170,8 +170,7 @@ extension NestingScanner {
         let start = index + 1
         guard let close = bytes[start...].firstIndex(where: {
             $0 == UInt8(ascii: "`") || $0 == UInt8(ascii: "\n") || $0 == UInt8(ascii: "\r")
-        }), bytes[close] == UInt8(ascii: "`")
-        else { return nil }
+        }), bytes[close] == UInt8(ascii: "`") else { return nil }
         if !followsLiterals, bytes[start..<close].contains(UInt8(ascii: "\\")) { return nil }
         return close + 1
     }
@@ -221,7 +220,7 @@ extension NestingScanner {
                 ? .elseWord
                 : .word(
                     holdsOpen: isContinuing,
-                    endsOperand: isName || !(isContinuing || NestingScan.operandTakingWords.contains(word))
+                    endsOperand: isName || !(isContinuing || NestingScan.operandTakingWords.contains(word)),
                 )
             return counts.patternWords > NestingScan.prefixKeywordDepth ? .prefixKeywords : nil
         }

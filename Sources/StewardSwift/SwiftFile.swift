@@ -86,7 +86,7 @@ public struct SwiftFile: Sendable {
             source: source,
             path: path,
             timeLimit: Self.timeLimit(forUTF8Count: source.utf8.count),
-            gate: .shared
+            gate: .shared,
         )
     }
 

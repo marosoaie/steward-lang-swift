@@ -395,7 +395,9 @@ changes without changing a line, so it wants `.changedFiles`:
 ```swift
 /// No `@testable import` outside `Tests/`.
 static let testableImports = Rule.swiftSource(
-    "Testable imports", excluding: "Tests/**", reporting: .changedFiles
+    "Testable imports",
+    excluding: "Tests/**",
+    reporting: .changedFiles,
 ) { file in
     file.imports
         .filter { $0.attributes.contains { $0.name == "testable" } }
@@ -582,11 +584,13 @@ func asyncLoaders() async throws {
             """,
         files: [
             "Sources/Feed/FeedLoader.swift": "struct FeedLoader {\n    func load() -> LoadResult { .empty }\n}\n",
-        ]
+        ],
     )
     #expect(try await Checks.asyncLoaders.evaluate(context) == [
-        .failure("`load` returns `LoadResult`, so it's `async`.",
-                 at: Location(path: "Sources/Feed/FeedLoader.swift", line: 2)),
+        .failure(
+            "`load` returns `LoadResult`, so it's `async`.",
+            at: Location(path: "Sources/Feed/FeedLoader.swift", line: 2),
+        ),
     ])
 }
 ```

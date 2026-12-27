@@ -3,8 +3,35 @@ enum Mutation {
     /// Fragments that open or close a construct, end a line, or aren't
     /// UTF-8.
     static let fragments: [[UInt8]] = [
-        "{", "}", "(", ")", "[", "]", "<", ">", "\"", "\"\"\"", "#", "\\(", "/*", "*/", "//", "\n", "\r",
-        "`", "@", ":", ",", "->", "func ", "#if X\n", "#endif\n", "#\"", "\"#", "/", "'",
+        "{",
+        "}",
+        "(",
+        ")",
+        "[",
+        "]",
+        "<",
+        ">",
+        "\"",
+        "\"\"\"",
+        "#",
+        "\\(",
+        "/*",
+        "*/",
+        "//",
+        "\n",
+        "\r",
+        "`",
+        "@",
+        ":",
+        ",",
+        "->",
+        "func ",
+        "#if X\n",
+        "#endif\n",
+        "#\"",
+        "\"#",
+        "/",
+        "'",
     ].map { Array($0.utf8) } + [[0], [0xFF], [0xC3], [0xE2, 0x82]]
 
     /// `bytes` after `count` random edits: a byte replaced, a fragment

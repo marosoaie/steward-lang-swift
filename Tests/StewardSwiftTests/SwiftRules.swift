@@ -1,8 +1,8 @@
 import Foundation
-@testable import StewardSwift
 import StewardTesting
 import Synchronization
 import Testing
+@testable import StewardSwift
 
 /// A Dangerfile with one Swift rule, a finding at every function.
 struct SwiftRules: Dangerfile {

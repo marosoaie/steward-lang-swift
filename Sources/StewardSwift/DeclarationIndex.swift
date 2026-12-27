@@ -98,7 +98,7 @@ struct DeclarationIndex: Sendable {
     private static func index(
         _ root: SourceFileSyntax,
         lines: SourceLines,
-        topLevel: Set<SyntaxIdentifier>
+        topLevel: Set<SyntaxIdentifier>,
     ) -> (units: [Unit], owners: [[Int]]) {
         // An imperative loop: the stack of units still open is the state
         // carried from one node to the next.
@@ -120,7 +120,7 @@ struct DeclarationIndex: Sendable {
                 units.append(Unit(
                     lineRange: commentedLineRange(of: node, in: lines),
                     body: body(of: node, in: lines),
-                    parent: open.last?.index
+                    parent: open.last?.index,
                 ))
                 open.append((units.count - 1, node.endPositionBeforeTrailingTrivia.utf8Offset))
             }

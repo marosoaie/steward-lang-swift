@@ -23,7 +23,7 @@ struct SwiftSourceReading: Sendable {
         skipKind: Finding.Kind,
         gate: ParseGate,
         timeLimit: Duration? = nil,
-        check: @escaping @Sendable (SwiftFile, Log) throws -> [Finding]
+        check: @escaping @Sendable (SwiftFile, Log) throws -> [Finding],
     ) {
         self.rule = rule
         self.scope = scope
@@ -92,7 +92,7 @@ struct SwiftSourceReading: Sendable {
         _ source: String,
         _ changed: ChangedFile,
         scope: SwiftSourceScope,
-        parse: (_ source: String, _ path: String) -> Result<SwiftFile, SwiftFile.Refusal> = SwiftFile.parseOnThisThread
+        parse: (_ source: String, _ path: String) -> Result<SwiftFile, SwiftFile.Refusal> = SwiftFile.parseOnThisThread,
     ) -> Read {
         switch parse(source, changed.path) {
         case .failure(let refusal):
@@ -116,8 +116,10 @@ struct SwiftSourceReading: Sendable {
             // with a literal the parser couldn't read, or a lexeme the
             // lexer couldn't: such a compiler finds where a string or a
             // regex ends by a scan of its own.
-            guard VersionClauses.directivesAreOwn(clauses, in: file.syntax, source: source),
-                  !VersionClauses.holdsBrokenLiteral(tokens) else { return .damaged }
+            guard
+                VersionClauses.directivesAreOwn(clauses, in: file.syntax, source: source),
+                !VersionClauses.holdsBrokenLiteral(tokens)
+            else { return .damaged }
             switch parse(VersionClauses.blanking(clauses, in: source), changed.path) {
             case .failure(let refusal):
                 // A refusal fails the rule, whichever reading it comes from.
@@ -128,7 +130,7 @@ struct SwiftSourceReading: Sendable {
                 return .read(
                     rest,
                     ScopedFindings(file: rest, changed: changed, scope: scope),
-                    versionClauseLines: clauses.map { lines.line(of: $0.clause.poundKeyword) }
+                    versionClauseLines: clauses.map { lines.line(of: $0.clause.poundKeyword) },
                 )
             }
         }
@@ -139,7 +141,7 @@ struct SwiftSourceReading: Sendable {
     private static func check(
         _ read: Read,
         with check: @Sendable (SwiftFile, Log) throws -> [Finding],
-        log: Log
+        log: Log,
     ) -> Checked {
         switch read {
         case .refused(let refusal):
@@ -168,7 +170,7 @@ struct SwiftSourceReading: Sendable {
                 \(Markdown.codeSpan(path)), with syntax errors: code in it isn't checked. Its condition names a \
                 compiler version, so it may hold code for another compiler.
                 """,
-            location: Location(path: path, line: line)
+            location: Location(path: path, line: line),
         )
     }
 
@@ -176,7 +178,7 @@ struct SwiftSourceReading: Sendable {
     private func refused(_ path: String, _ refusal: SwiftFile.Refusal) -> Finding {
         .failure(
             "Rule “\(Markdown.escaped(rule))” couldn't read \(Markdown.codeSpan(path)). \(refusal)",
-            at: Location(path: path)
+            at: Location(path: path),
         )
     }
 }

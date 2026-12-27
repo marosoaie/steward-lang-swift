@@ -25,8 +25,9 @@ extension NestingScanner {
         var hasMarkAfterByteOrderMark = false
         // Imperative: back over the combining marks, and the byte order
         // marks, which go on a name as marks do, a character at a time.
-        while let character = nonASCIICharacter(endingAt: end),
-              character.kind == .mark || isByteOrderMark(at: character.start) {
+        while
+            let character = nonASCIICharacter(endingAt: end),
+            character.kind == .mark || isByteOrderMark(at: character.start) {
             hasMarkAfterByteOrderMark = hasMarkAfterByteOrderMark || hasMarks && character.kind != .mark
             hasMarks = hasMarks || character.kind == .mark
             end = character.start
@@ -128,8 +129,9 @@ extension NestingScanner {
         var start = end
         // Imperative: back over what an operator goes on with, a character
         // at a time.
-        while let character = nonASCIICharacter(endingAt: start),
-              character.kind == .mark || isIdeographicOperatorPart(at: character.start) {
+        while
+            let character = nonASCIICharacter(endingAt: start),
+            character.kind == .mark || isIdeographicOperatorPart(at: character.start) {
             start = character.start
         }
         guard start > 0 else { return false }
@@ -208,14 +210,21 @@ extension NestingScanner {
     private func escapeEnd(at position: Int) -> Int? {
         guard position + 1 < bytes.count else { return nil }
         if "0nrt\"'\\".utf8.contains(bytes[position + 1]) { return position + 2 }
-        guard bytes[position + 1] == UInt8(ascii: "u"), position + 2 < bytes.count,
-              bytes[position + 2] == UInt8(ascii: "{") else { return nil }
+        guard
+            bytes[position + 1] == UInt8(ascii: "u"),
+            position + 2 < bytes.count,
+            bytes[position + 2] == UInt8(ascii: "{")
+        else { return nil }
         let digits = bytes[(position + 3)...].prefix(9).prefix { byte in
             byte.isDigit || (UInt8(ascii: "a")...UInt8(ascii: "f")).contains(byte | 0x20)
         }
         let close = position + 3 + digits.count
-        guard (1...8).contains(digits.count), close < bytes.count, bytes[close] == UInt8(ascii: "}"),
-              let value = UInt32(String(decoding: digits, as: UTF8.self), radix: 16), Unicode.Scalar(value) != nil
+        guard
+            (1...8).contains(digits.count),
+            close < bytes.count,
+            bytes[close] == UInt8(ascii: "}"),
+            let value = UInt32(String(decoding: digits, as: UTF8.self), radix: 16),
+            Unicode.Scalar(value) != nil
         else { return nil }
         return close + 1
     }

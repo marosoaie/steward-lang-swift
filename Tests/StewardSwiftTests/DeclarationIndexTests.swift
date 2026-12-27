@@ -1,6 +1,6 @@
-@testable import StewardSwift
 import StewardTesting
 import Testing
+@testable import StewardSwift
 
 /// The units scopes judge findings by, and the lookups over them.
 @Suite("The scopes' units", .timeLimit(.minutes(10)))
@@ -55,7 +55,7 @@ struct DeclarationIndexTests {
 
     @Test(
         "swift-argument-parser's files: the lookup is the last unit in source order that holds the line",
-        .enabled(if: Corpus.isNetworkAllowed)
+        .enabled(if: Corpus.isNetworkAllowed),
     )
     func argumentParserFiles() async throws {
         let files = try await Corpus.argumentParserFiles()
@@ -67,7 +67,7 @@ struct DeclarationIndexTests {
     func nesting(seed: UInt64) throws {
         var generator = SeededGenerator(seed: seed)
         // Keep one reproducible sequence of random ranges across files.
-        for corpusFile in try Corpus.ownFiles {
+        for corpusFile in Corpus.ownFiles {
             let file = try SwiftFile(source: corpusFile.source, path: corpusFile.path)
             let count = file.sourceLines.count
             let random = { (generator: inout SeededGenerator) in
@@ -82,7 +82,7 @@ struct DeclarationIndexTests {
                 path: file.path,
                 contents: Array(corpusFile.source.utf8),
                 changedLineNumbers: random(&generator),
-                lineNumbersAfterDeletions: random(&generator)
+                lineNumbersAfterDeletions: random(&generator),
             )
             let scoped = SwiftSourceScope.allCases.map { ScopedFindings(file: file, changed: changed, scope: $0) }
             (-1...(count + 1)).forEach { (line: Int) in
@@ -105,7 +105,7 @@ struct DeclarationIndexTests {
             ("let (a,\n     b) = ({ func inner() {}\n    return 0\n}(), 1)\n", 2),
             ("var a = { func helper() {\nfunc inner() {} }; return 0 }(), b =\n    1 +\n    2\n", 2),
             ("var a = {\n    struct Local {\n    }; return 0 }(), b =\n    0\n", 3),
-        ]
+        ],
     )
     func header(source: String, line: Int) throws {
         let file = try SwiftFile(source: source, path: Sample.path)
@@ -117,7 +117,7 @@ struct DeclarationIndexTests {
                 changedLineNumbers: LineRangeSet([changed...changed]),
                 lineNumbersAfterDeletions: LineRangeSet(),
                 index: index,
-                lineCount: file.sourceLines.count
+                lineCount: file.sourceLines.count,
             ).keeps(.message("", at: Location(path: file.path, line: line)))
         }
         // A finding at the outer declaration is kept when any of its four
@@ -139,7 +139,7 @@ struct DeclarationIndexTests {
             changedLineNumbers: LineRangeSet([1...1]),
             lineNumbersAfterDeletions: LineRangeSet(),
             index: index,
-            lineCount: file.sourceLines.count
+            lineCount: file.sourceLines.count,
         )
         #expect(file.functions.map(\.location.line) == [2, 2, 3])
         #expect(file.functions.map { scoped.keeps(.message($0.name, at: $0.location)) } == [true, true, false])
@@ -158,9 +158,9 @@ struct DeclarationIndexTests {
                 path: precomposed,
                 contents: [],
                 changedLineNumbers: LineRangeSet([1...1]),
-                lineNumbersAfterDeletions: LineRangeSet()
+                lineNumbersAfterDeletions: LineRangeSet(),
             ),
-            scope: .changedDeclarations
+            scope: .changedDeclarations,
         )
         #expect(!scoped.keeps(.message("b", at: Location(path: precomposed, line: 2))))
         #expect(scoped.keeps(.message("b", at: Location(path: decomposed, line: 2))))
@@ -176,13 +176,16 @@ struct DeclarationIndexTests {
             let members = (0..<count).map { "    var v\($0) = \($0)" }.joined(separator: "\n")
             let source = "struct S {\n\(members)\n}\n"
             let file = try SwiftFile.read(
-                source: source, path: Sample.path, timeLimit: .seconds(300), gate: ParseGate()
+                source: source,
+                path: Sample.path,
+                timeLimit: .seconds(300),
+                gate: ParseGate(),
             )
             let changed = ChangedFile(
                 path: file.path,
                 contents: Array(source.utf8),
                 changedLineNumbers: LineRangeSet((2...count + 1).filter { $0.isMultiple(of: 2) }.map { $0...$0 }),
-                lineNumbersAfterDeletions: LineRangeSet()
+                lineNumbersAfterDeletions: LineRangeSet(),
             )
             return {
                 let scoped = ScopedFindings(file: file, changed: changed, scope: .changedDeclarations)
@@ -221,7 +224,7 @@ struct DeclarationIndexTests {
                 units.allSatisfy { unit in
                     unit.parent.map { units[$0].lineRange.contains(unit.lineRange.lowerBound) } ?? true
                 },
-                "\(file.path): a unit starts outside its parent"
+                "\(file.path): a unit starts outside its parent",
             )
             (0...file.sourceLines.count + 1).forEach { line in
                 let searched = units.indices.last { units[$0].lineRange.contains(line) }
@@ -258,7 +261,7 @@ struct DeclarationIndexTests {
                         changedLineNumbers: LineRangeSet([changed]),
                         lineNumbersAfterDeletions: LineRangeSet(),
                         index: index,
-                        lineCount: file.sourceLines.count
+                        lineCount: file.sourceLines.count,
                     ).keeps(finding)
                 }
                 let what = "\(file.path):\(location.line ?? 0), lines \(lineRange)"
@@ -283,7 +286,7 @@ extension DeclarationIndexTests {
             changedLineNumbers: LineRangeSet(),
             lineNumbersAfterDeletions: LineRangeSet(),
             index: DeclarationIndex(file: file),
-            lineCount: file.sourceLines.count
+            lineCount: file.sourceLines.count,
         )
         let findings = (0..<20_000).map { Finding.message("v\($0)", at: Location(path: file.path, line: 1)) }
         let clock = ContinuousClock()

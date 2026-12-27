@@ -19,8 +19,10 @@ struct SwiftRulesFixture: Dangerfile {
         file.functions
             .filter { $0.signature.returnType == "LoadResult" && !$0.signature.isAsync }
             .map { function in
-                .failure("\(Markdown.codeSpan(function.name)) returns `LoadResult`, so it's `async`.",
-                         at: function.location)
+                .failure(
+                    "\(Markdown.codeSpan(function.name)) returns `LoadResult`, so it's `async`.",
+                    at: function.location,
+                )
             }
     }
 

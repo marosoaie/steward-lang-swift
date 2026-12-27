@@ -1,8 +1,8 @@
 import Foundation
-@testable import ReadmeDangerfile
 import StewardSwift
 import StewardTesting
 import Testing
+@testable import ReadmeDangerfile
 
 /// README.md against what the tests compile and run: its Swift blocks are
 /// the examples word for word, and what it says they report is what they
@@ -81,7 +81,7 @@ struct ReadmeTests {
             }
             #expect(
                 examples[name] == block.text,
-                "\(document.source.path):\(block.line): \(name) differs from its example"
+                "\(document.source.path):\(block.line): \(name) differs from its example",
             )
         }
         let shown = Set(swiftBlocks.compactMap(\.name))
@@ -116,7 +116,7 @@ struct ReadmeTests {
             try SwiftSourceEndToEndTests.executable("ReadmeDangerfile"),
             ["--base", "main"],
             environment: Subprocess.environment(),
-            in: repository.url
+            in: repository.url,
         )
         #expect(run.status == 1, "\(run.error)")
         // The log line the README quotes, from this run.
@@ -195,7 +195,7 @@ struct ReadmeTests {
         // release it and SECURITY.md say is current, are the manifest's.
         // The Release workflow checks the manifest against the version.
         let pin = try #require(manifest.firstMatch(
-            of: /steward-lang-swift\.git", (\.upToNextMinor\(from: "([0-9]+\.[0-9]+)\.0"\))/
+            of: #/steward-lang-swift\.git", (\.upToNextMinor\(from: "([0-9]+\.[0-9]+)\.0"\))/#,
         ))
         #expect(readme.contains("`\(pin.1)`"))
         #expect(readme.contains("steward-lang-swift is at \(pin.2)."))
@@ -210,7 +210,7 @@ struct ReadmeTests {
             URL(fileURLWithPath: "/usr/bin/env"),
             ["swift", "package", "dump-package"],
             environment: Subprocess.environment(),
-            in: directory
+            in: directory,
         )
         #expect(run.status == 0, "\(run.error)")
         #expect(run.output.contains("\"steward-lang-swift\""), "\(run.output)")

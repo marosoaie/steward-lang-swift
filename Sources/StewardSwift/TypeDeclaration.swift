@@ -97,8 +97,9 @@ extension TypeDeclaration {
         case .protocolDecl: kind = .protocol
         default: return nil
         }
-        guard let group = declaration.asProtocol((any DeclGroupSyntax).self),
-              let named = declaration.asProtocol((any NamedDeclSyntax).self)
+        guard
+            let group = declaration.asProtocol((any DeclGroupSyntax).self),
+            let named = declaration.asProtocol((any NamedDeclSyntax).self)
         else { return nil }
         self.kind = kind
         name = named.name.unescapedText
@@ -116,7 +117,7 @@ extension TypeDeclaration {
                 owner: group.memberBlock,
                 path: path,
                 lines: lines,
-                caps: caps
+                caps: caps,
             )
         }
         location = Location(path: path, line: lines.line(of: named.name))

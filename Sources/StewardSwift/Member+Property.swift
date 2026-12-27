@@ -71,7 +71,7 @@ extension Member.Property {
                     isConstant: isConstant,
                     isStored: isStored,
                     type: type,
-                    initialValue: binding.initializer?.value.spelling
+                    initialValue: binding.initializer?.value.spelling,
                 )
                 return [(identifier, property)]
             }

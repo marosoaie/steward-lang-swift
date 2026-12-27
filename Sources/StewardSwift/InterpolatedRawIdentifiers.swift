@@ -21,9 +21,12 @@ enum InterpolatedRawIdentifiers {
         for node in nodes {
             if let segment = node.as(ExpressionSegmentSyntax.self) {
                 interpolationEnd = Swift.max(interpolationEnd, segment.endPosition.utf8Offset)
-            } else if let token = node.as(TokenSyntax.self), case .identifier = token.tokenKind,
-                      token.position.utf8Offset < interpolationEnd, token.text.hasPrefix("`"),
-                      !isLeftAsFound(token.text) {
+            } else if
+                let token = node.as(TokenSyntax.self),
+                case .identifier = token.tokenKind,
+                token.position.utf8Offset < interpolationEnd,
+                token.text.hasPrefix("`"),
+                !isLeftAsFound(token.text) {
                 return lines.line(atUTF8Offset: token.positionAfterSkippingLeadingTrivia.utf8Offset)
             }
         }

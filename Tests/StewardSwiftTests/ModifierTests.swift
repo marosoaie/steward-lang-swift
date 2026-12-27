@@ -24,10 +24,17 @@ struct ModifierTests {
         #expect(file.types.map(\.modifiers) == [["public", "final"]])
         let members = try #require(file.memberBlocks.first).members
         #expect(members.map { "\($0.name) \($0.modifiers)" } == [
-            #"delegate ["weak"]"#, #"items ["private(set)"]"#, #"count ["public", "internal(set)"]"#,
-            #"shared ["nonisolated(unsafe)", "static"]"#, #"cache ["lazy"]"#, #"owner ["unowned(safe)"]"#,
-            #"init ["override"]"#, #"init ["required", "convenience"]"#, #"refresh ["dynamic"]"#,
-            #"make ["class"]"#, "deinit []",
+            #"delegate ["weak"]"#,
+            #"items ["private(set)"]"#,
+            #"count ["public", "internal(set)"]"#,
+            #"shared ["nonisolated(unsafe)", "static"]"#,
+            #"cache ["lazy"]"#,
+            #"owner ["unowned(safe)"]"#,
+            #"init ["override"]"#,
+            #"init ["required", "convenience"]"#,
+            #"refresh ["dynamic"]"#,
+            #"make ["class"]"#,
+            "deinit []",
         ])
         #expect(file.functions.map(\.modifiers) == [["dynamic"], ["class"]])
     }
@@ -56,21 +63,29 @@ struct ModifierTests {
         #expect(!file.syntax.hasError)
         #expect(file.types.map(\.modifiers) == [["indirect"], [], ["package"], ["fileprivate"]])
         #expect(file.memberBlocks.map { $0.members.map(\.modifiers) } == [
-            [["indirect"], []], [[], ["mutating"], ["static", "prefix"], []], [["static"]], [],
+            [["indirect"], []],
+            [[], ["mutating"], ["static", "prefix"], []],
+            [["static"]],
+            [],
         ])
         #expect(file.functions.map(\.modifiers) == [["mutating"], ["static", "prefix"], [], [], ["static"]])
     }
 
     @Test("the names a declaration declares share its modifiers, and the typed views agree with them")
     func sharedNames() throws {
-        let members = try #require(try Sample.file("""
+        let members = try #require(try Sample.file(
+            """
             final class Feed {
                 weak var a, b: Delegate?
                 private(set) static var (c, d) = (1, 2)
             }
-            """).memberBlocks.first).members
+            """,
+        ).memberBlocks.first).members
         #expect(members.map(\.modifiers) == [
-            ["weak"], ["weak"], ["private(set)", "static"], ["private(set)", "static"],
+            ["weak"],
+            ["weak"],
+            ["private(set)", "static"],
+            ["private(set)", "static"],
         ])
         // `private(set)` limits the setter, not the property.
         #expect(members.map(\.access.level) == [.internal, .internal, .internal, .internal])
@@ -79,7 +94,8 @@ struct ModifierTests {
 
     @Test("a rule finds strong delegates and public setters, as issue #15 shows them")
     func issueRecipes() throws {
-        let types = try Sample.file("""
+        let types = try Sample.file(
+            """
             final class FeedModel: ObservableObject {
                 weak var delegate: FeedDelegate?
                 @Published private(set) var items: [Item] = []
@@ -88,7 +104,8 @@ struct ModifierTests {
             final class Cache {
                 var delegate: CacheDelegate?
             }
-            """).types
+            """,
+        ).types
         let strongDelegates = types.flatMap { type in
             type.members.filter { member in
                 member.kind == .property && member.name.hasSuffix("delegate") && !member.modifiers.contains("weak")

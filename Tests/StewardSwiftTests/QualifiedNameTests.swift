@@ -6,9 +6,13 @@ struct QualifiedNameTests {
     @Test(
         "a qualified attribute name has nothing around its dots, on every kind of declaration",
         arguments: [
-            "Module.Marked", "Module .Marked", "Module . Marked", "Module\n    .Marked",
-            "Module /* why */ .Marked", "Module // why\n    .Marked",
-        ]
+            "Module.Marked",
+            "Module .Marked",
+            "Module . Marked",
+            "Module\n    .Marked",
+            "Module /* why */ .Marked",
+            "Module // why\n    .Marked",
+        ],
     )
     func attributeNames(spelled: String) throws {
         let file = try Sample.file("""
@@ -83,7 +87,9 @@ struct QualifiedNameTests {
         #expect(!file.syntax.hasError)
         let members = try #require(file.memberBlocks.first).members
         #expect(members.prefix(3).map { $0.attributes.map(\.name) } == [
-            ["Module::Marked"], ["Module::Marked"], ["Module::Inner.Wrap"],
+            ["Module::Marked"],
+            ["Module::Marked"],
+            ["Module::Inner.Wrap"],
         ])
         #expect(members[3].attributes.map(\.arguments) == ["help: Module::text"])
         #expect(file.functions.map { $0.parameters.map(\.type) } == [["Module::Item"]])

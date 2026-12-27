@@ -25,6 +25,6 @@ struct Checks: Dangerfile {
     /// (AGENTS.md).
     static let diagnostics = Rule.diagnosticsOnChangedLines(
         in: [.xcodebuild("build.log"), .swiftLint("swiftlint.log")],
-        failingOn: .warning
+        failingOn: .warning,
     )
 }

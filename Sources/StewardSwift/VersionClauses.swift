@@ -46,9 +46,10 @@ enum VersionClauses {
             // past. Elsewhere, as in a postfix chain or a declaration's
             // attributes, leaving its code out would change what is around
             // it: the chain, or what the declaration's comment and lines are.
-            guard let declaration = node.as(IfConfigDeclSyntax.self),
-                  declaration.parent?.is(CodeBlockItemSyntax.self) == true
-                    || declaration.parent?.is(MemberBlockItemSyntax.self) == true
+            guard
+                let declaration = node.as(IfConfigDeclSyntax.self),
+                declaration.parent?.is(CodeBlockItemSyntax.self) == true
+                || declaration.parent?.is(MemberBlockItemSyntax.self) == true
             else {
                 pending.append(contentsOf: erring)
                 continue

@@ -85,8 +85,11 @@ enum SymbolGraphOracle {
         let directory = root.appendingPathComponent(".symbol-graphs", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let compilerFlags = [
-            "-emit-symbol-graph", "-emit-symbol-graph-dir", directory.path,
-            "-symbol-graph-minimum-access-level", "private",
+            "-emit-symbol-graph",
+            "-emit-symbol-graph-dir",
+            directory.path,
+            "-symbol-graph-minimum-access-level",
+            "private",
         ]
         _ = try run(["swift", "build", "--package-path", root.path] + compilerFlags.flatMap { ["-Xswiftc", $0] })
         let rootPath = root.standardizedFileURL.resolvingSymlinksInPath().path
@@ -137,7 +140,7 @@ enum SymbolGraphOracle {
         return Dictionary(
             symbols.compactMap { $0.documented(under: rootPath, effectiveAccess: [:]) }
                 .map { ($0.name, $0.documentation) },
-            uniquingKeysWith: { first, _ in first }
+            uniquingKeysWith: { first, _ in first },
         )
     }
 
@@ -172,19 +175,19 @@ private struct GraphFile: Decodable { // swiftlint:disable:this one_declaration_
     /// compiler).
     static func effectiveAccess(
         of symbols: [GraphSymbol],
-        relationships: [GraphRelationship]
+        relationships: [GraphRelationship],
     ) -> [String: AccessLevel.Level] {
         let containment: Set = ["memberOf", "requirementOf", "optionalRequirementOf"]
         let container = Dictionary(
             relationships.filter { containment.contains($0.kind) }.map { ($0.source, $0.target) },
-            uniquingKeysWith: { first, _ in first }
+            uniquingKeysWith: { first, _ in first },
         )
         let level = Dictionary(
             symbols.compactMap { symbol in
                 AccessLevel.Level.allCases.first { $0.description == symbol.accessLevel }
                     .map { (symbol.identifier.precise, $0) }
             },
-            uniquingKeysWith: { first, _ in first }
+            uniquingKeysWith: { first, _ in first },
         )
         let classes = Set(symbols.filter { $0.kind.identifier == "swift.class" }.map(\.identifier.precise))
         return Dictionary(uniqueKeysWithValues: level.keys.map { id in
@@ -265,10 +268,11 @@ private struct GraphSymbol: Decodable { // swiftlint:disable:this one_declaratio
     static let functionKinds: Set = ["swift.func", "swift.method", "swift.type.method", "swift.func.op"]
 
     func function(under root: String) -> SymbolGraphOracle.Function? {
-        guard Self.functionKinds.contains(kind.identifier),
-              !identifier.precise.contains("::SYNTHESIZED::"),
-              let location,
-              let url = URL(string: location.uri)
+        guard
+            Self.functionKinds.contains(kind.identifier),
+            !identifier.precise.contains("::SYNTHESIZED::"),
+            let location,
+            let url = URL(string: location.uri)
         else { return nil }
         let path = url.standardizedFileURL.resolvingSymlinksInPath().path
         guard path.hasPrefix(root + "/") else { return nil }
@@ -283,7 +287,7 @@ private struct GraphSymbol: Decodable { // swiftlint:disable:this one_declaratio
             isAsync: keywords.contains("async"),
             isThrowing: keywords.contains("throws") || keywords.contains("rethrows"),
             isStatic: kind.identifier == "swift.type.method"
-                || keywords.contains("static") || keywords.contains("class")
+                || keywords.contains("static") || keywords.contains("class"),
         )
     }
 
@@ -296,11 +300,12 @@ private struct GraphSymbol: Decodable { // swiftlint:disable:this one_declaratio
     /// synthesized copies are left out.
     func documented(
         under root: String,
-        effectiveAccess: [String: AccessLevel.Level]
+        effectiveAccess: [String: AccessLevel.Level],
     ) -> SymbolGraphOracle.Documented? {
-        guard !identifier.precise.contains("::SYNTHESIZED::"),
-              let location,
-              let url = URL(string: location.uri)
+        guard
+            !identifier.precise.contains("::SYNTHESIZED::"),
+            let location,
+            let url = URL(string: location.uri)
         else { return nil }
         let path = url.standardizedFileURL.resolvingSymlinksInPath().path
         guard path.hasPrefix(root + "/") else { return nil }
@@ -312,7 +317,7 @@ private struct GraphSymbol: Decodable { // swiftlint:disable:this one_declaratio
             documentation: docComment?.text,
             declaration: (declarationFragments ?? []).map(\.spelling).joined(),
             keywords: Set((declarationFragments ?? []).filter { $0.kind == "keyword" }.map(\.spelling)),
-            effectiveAccess: effectiveAccess[identifier.precise]
+            effectiveAccess: effectiveAccess[identifier.precise],
         )
     }
 
@@ -362,7 +367,7 @@ struct SymbolGraphReadingTests { // swiftlint:disable:this one_declaration_per_f
             {"kind": {"identifier": "\(kind)"}, "identifier": {"precise": "s:1f"}, "names": {"title": "f()"},
              "accessLevel": "public", "location": {"uri": "file:///root/F.swift", "position": {"line": 0}},
              "declarationFragments": [\(fragments.map { #"{"kind": "\#($0.0)", "spelling": "\#($0.1)"}"# }
-                .joined(separator: ", "))]}
+            .joined(separator: ", "))]}
             """
         return try JSONDecoder().decode(GraphSymbol.self, from: Data(json.utf8))
     }
@@ -371,16 +376,30 @@ struct SymbolGraphReadingTests { // swiftlint:disable:this one_declaration_per_f
     func closureEffects() throws {
         // `func handler() -> (Int) throws -> Void`, as the printer splits it.
         let returning = try Self.symbol([
-            ("keyword", "func"), ("text", " "), ("identifier", "handler"), ("text", "() -> ("),
-            ("typeIdentifier", "Int"), ("text", ") "), ("keyword", "throws"), ("text", " -> "),
+            ("keyword", "func"),
+            ("text", " "),
+            ("identifier", "handler"),
+            ("text", "() -> ("),
+            ("typeIdentifier", "Int"),
+            ("text", ") "),
+            ("keyword", "throws"),
+            ("text", " -> "),
             ("typeIdentifier", "Void"),
         ])
         #expect(!returning.ownKeywords.contains("throws"))
         // `func f(_ g: () async -> Void) async throws`
         let taking = try Self.symbol([
-            ("keyword", "func"), ("text", " "), ("identifier", "f"), ("text", "(_ g: () "),
-            ("keyword", "async"), ("text", " -> "), ("typeIdentifier", "Void"), ("text", ") "),
-            ("keyword", "async"), ("text", " "), ("keyword", "throws"),
+            ("keyword", "func"),
+            ("text", " "),
+            ("identifier", "f"),
+            ("text", "(_ g: () "),
+            ("keyword", "async"),
+            ("text", " -> "),
+            ("typeIdentifier", "Void"),
+            ("text", ") "),
+            ("keyword", "async"),
+            ("text", " "),
+            ("keyword", "throws"),
         ])
         #expect(taking.ownKeywords == ["func", "async", "throws"])
     }

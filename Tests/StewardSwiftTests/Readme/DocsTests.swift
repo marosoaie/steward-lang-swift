@@ -18,12 +18,12 @@ struct DocsTests {
     func model() throws {
         let reference = try String(
             contentsOf: Document.root.appendingPathComponent("docs/model.md"),
-            encoding: .utf8
+            encoding: .utf8,
         )
         let sections = Dictionary(
             reference.components(separatedBy: "\n## ").dropFirst().map { section in
                 (String(section.prefix { $0 != "\n" }), section)
-            }
+            },
         ) { first, _ in first }
         let sources = Document.root.appendingPathComponent("Sources/StewardSwift")
         let names = try FileManager.default.contentsOfDirectory(atPath: sources.path).filter { $0.hasSuffix(".swift") }
@@ -45,8 +45,10 @@ struct DocsTests {
             }
             let members = type.members + extensions.filter { $0.owner == .extension(TypeName(type.name)) }
                 .flatMap(\.members)
-            let names = Set(members.filter { [.property, .case].contains($0.kind) && $0.access.level >= .public }
-                .map(\.name)).subtracting(["description"])
+            let names = Set(
+                members.filter { [.property, .case].contains($0.kind) && $0.access.level >= .public }
+                    .map(\.name),
+            ).subtracting(["description"])
             // Each table row's first cell names one of them, and each of
             // them has a row.
             let rows = Set(section.split(separator: "\n").compactMap { line in
