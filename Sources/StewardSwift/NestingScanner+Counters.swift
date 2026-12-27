@@ -1,7 +1,7 @@
 /// The counters for the shapes the parser reads by recursing with no
 /// closing token of its own: `? :` operators, keywords that wrap what
 /// follows, `let` and `var` in patterns, and `->` function types; `<`,
-/// counted at its level too, is in `NestingScan.swift`.
+/// counted at its level too, is in `NestingScanner.swift`.
 ///
 /// Each count goes on into a bracket opened inside it, since the parser's
 /// frames for it are still on the stack, and is back to what it was at the

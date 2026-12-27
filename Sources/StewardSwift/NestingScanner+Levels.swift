@@ -1,5 +1,5 @@
 /// The levels of brackets the counts go on through, and the statements
-/// that end them (see the counters in `NestingScan+Counters.swift`).
+/// that end them (see the counters in `NestingScanner+Counters.swift`).
 extension NestingScanner {
     /// The counts at the innermost open bracket's opening.
     var base: RecursionCounts {
