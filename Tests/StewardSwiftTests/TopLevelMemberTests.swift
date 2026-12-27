@@ -1,5 +1,5 @@
-@testable import StewardSwift
 import Testing
+@testable import StewardSwift
 
 @Suite("Top-level members")
 struct TopLevelMemberTests {
@@ -23,12 +23,22 @@ struct TopLevelMemberTests {
         let members = file.topLevelMembers
         // `#warning("todo")`, with no attribute, is an expression here.
         #expect(members.map { "\($0.kind) \($0.name)" } == [
-            "property version", "property a", "property b", "typeAlias ID", "function load", "type Feed",
+            "property version",
+            "property a",
+            "property b",
+            "typeAlias ID",
+            "function load",
+            "type Feed",
             "macro stringify",
         ])
         #expect(members.map(\.access.description) == [
-            "public", "internal (implicit)", "internal (implicit)", "internal (implicit)", "internal (implicit)",
-            "internal (implicit)", "public",
+            "public",
+            "internal (implicit)",
+            "internal (implicit)",
+            "internal (implicit)",
+            "internal (implicit)",
+            "internal (implicit)",
+            "public",
         ])
         #expect(members.allSatisfy { !$0.isStatic && !$0.isConditional })
         #expect(members[1].property?.type == "Int" && members[2].property?.type == "Int")
@@ -51,7 +61,8 @@ struct TopLevelMemberTests {
 
     @Test("every #if branch's top-level members are read, in source order, and marked as conditional")
     func conditional() throws {
-        let members = try Sample.file("""
+        let members = try Sample.file(
+            """
             #if DEBUG
             let level = 2
             #if os(macOS)
@@ -61,7 +72,8 @@ struct TopLevelMemberTests {
             let level = 1
             #endif
             let name = ""
-            """).topLevelMembers
+            """,
+        ).topLevelMembers
         #expect(members.map(\.name) == ["level", "platform", "level", "name"])
         #expect(members.map(\.isConditional) == [true, true, true, false])
     }
@@ -93,7 +105,10 @@ struct TopLevelMemberTests {
             """)
         let members = file.topLevelMembers
         #expect(members.map { "\($0.kind) \($0.name)" } == [
-            "deinitializer deinit", "initializer init", "subscript subscript", "associatedType Item",
+            "deinitializer deinit",
+            "initializer init",
+            "subscript subscript",
+            "associatedType Item",
             "macroExpansion warning",
         ])
         #expect(members.allSatisfy { $0.access == AccessLevel(level: .internal, isExplicit: false) })
@@ -104,7 +119,8 @@ struct TopLevelMemberTests {
 
     @Test("a member block's members aren't top-level members, nor are local declarations")
     func onlyTheTop() throws {
-        let members = try Sample.file("""
+        let members = try Sample.file(
+            """
             struct S {
                 var a = 0
             }
@@ -113,19 +129,23 @@ struct TopLevelMemberTests {
                 func nested() {}
             }
             let closure = { let inside = 2 }
-            """).topLevelMembers
+            """,
+        ).topLevelMembers
         #expect(members.map(\.name) == ["S", "f", "closure"])
     }
 
     @Test("a freestanding macro at the top of a file is a member only with an attribute or a modifier")
     func freestandingMacros() throws {
-        let members = try Sample.file("""
+        let members = try Sample.file(
+            """
             #Preview { 1 }
             @available(*, deprecated) #warning("a")
             public #Preview { 2 }
-            """).topLevelMembers
+            """,
+        ).topLevelMembers
         #expect(members.map { "\($0.kind) \($0.name) \($0.access.level)" } == [
-            "macroExpansion warning internal", "macroExpansion Preview public",
+            "macroExpansion warning internal",
+            "macroExpansion Preview public",
         ])
     }
 
@@ -157,7 +177,7 @@ struct TopLevelMemberTests {
         let rounds = (0..<5).map { _ in
             (
                 clock.measure { _ = members(flat, flatDeclarations) },
-                clock.measure { _ = members(deep, deepDeclarations) }
+                clock.measure { _ = members(deep, deepDeclarations) },
             )
         }
         let (flatTime, deepTime) = (rounds.map(\.0).min() ?? .zero, rounds.map(\.1).min() ?? .zero)

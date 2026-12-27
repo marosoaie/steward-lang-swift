@@ -18,13 +18,13 @@ enum Sample {
     /// of its own.)
     static func function(
         _ source: String,
-        sourceLocation: Testing.SourceLocation = #_sourceLocation
+        sourceLocation: Testing.SourceLocation = #_sourceLocation,
     ) throws -> FunctionDeclaration {
         let functions = try functions(in: source)
         try #require(
             functions.count == 1,
             "expected one function, found \(functions.map(\.name))",
-            sourceLocation: sourceLocation
+            sourceLocation: sourceLocation,
         )
         return functions[0]
     }
@@ -33,7 +33,7 @@ enum Sample {
     static func function(
         named name: String,
         in source: String,
-        sourceLocation: Testing.SourceLocation = #_sourceLocation
+        sourceLocation: Testing.SourceLocation = #_sourceLocation,
     ) throws -> FunctionDeclaration {
         try #require(try functions(in: source).first { $0.name == name }, sourceLocation: sourceLocation)
     }

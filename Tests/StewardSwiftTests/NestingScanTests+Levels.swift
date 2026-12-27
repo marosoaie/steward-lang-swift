@@ -1,5 +1,5 @@
-@testable import StewardSwift
 import Testing
+@testable import StewardSwift
 
 /// `<` counted at the level of brackets it's in.
 extension NestingScanTests {
@@ -30,8 +30,10 @@ extension NestingScanTests {
         "{\nlet x = " + String(repeating: "A<", count: 300) + "f(\"\\(a })\") " + String(repeating: "A<", count: 213),
     ]
 
-    @Test("a closer counts only for its own bracket, and a `>` for a `<` at its level",
-          arguments: mismatchedCloserCases)
+    @Test(
+        "a closer counts only for its own bracket, and a `>` for a `<` at its level",
+        arguments: mismatchedCloserCases,
+    )
     func closersOfOtherBrackets(source: String) {
         #expect(NestingScan.firstExcess(in: source) == Excess(shape: .angleBrackets, line: 2))
     }
@@ -42,28 +44,28 @@ extension NestingScanTests {
         (
             String(repeating: "f(\n", count: 6) + "let x = "
                 + String(repeating: String(repeating: "A<@X() ", count: 511) + "A<@X(')') ", count: 6),
-            Excess(shape: .angleBrackets, line: 7)
+            Excess(shape: .angleBrackets, line: 7),
         ),
         (
             "let x = " + (0..<6).map { open in
                 "A<@X(#/(/#) " + String(repeating: "A<@X() ", count: 510 - open) + "A<@X(#/)/#) "
             }.joined(),
-            Excess(shape: .angleBrackets, line: 1)
+            Excess(shape: .angleBrackets, line: 1),
         ),
         (
             "let r = #/" + String(repeating: "{", count: 6) + "/#\nlet x = "
                 + String(repeating: String(repeating: "A<@X() ", count: 511) + "A<@X(#/}/#) ", count: 6),
-            Excess(shape: .angleBrackets, line: 2)
+            Excess(shape: .angleBrackets, line: 2),
         ),
         (
             "let r = #/" + String(repeating: "(", count: NestingScan.takeBackBudget + 513) + "/#\nlet x = "
                 + String(repeating: "A<@X(#/)/#) ", count: NestingScan.takeBackBudget + 513),
-            Excess(shape: .angleBrackets, line: 2)
+            Excess(shape: .angleBrackets, line: 2),
         ),
         (
             String(repeating: "f(\n", count: 6) + "let x = "
                 + String(repeating: String(repeating: "a ? ", count: 512) + "')' ", count: 6) + "b",
-            Excess(shape: .conditionalOperators, line: 7)
+            Excess(shape: .conditionalOperators, line: 7),
         ),
     ]
 
@@ -104,8 +106,10 @@ extension NestingScanTests {
         "let s = \"\\(}" + String(repeating: "a ? ", count: 300) + ")\" " + String(repeating: "a ? ", count: 213),
     ]
 
-    @Test("an interpolation's end closes a `{` left open in it, and a `}` in it closes nothing",
-          arguments: interpolationEndCases)
+    @Test(
+        "an interpolation's end closes a `{` left open in it, and a `}` in it closes nothing",
+        arguments: interpolationEndCases,
+    )
     func interpolationEnds(source: String) {
         #expect(NestingScan.firstExcess(in: source) == nil)
     }
@@ -116,7 +120,7 @@ extension NestingScanTests {
     @Test(
         "the scan takes linear time on closers that find no level of their own",
         .timeLimit(.minutes(5)),
-        arguments: ["", "let s = \"\\("]
+        arguments: ["", "let s = \"\\("],
     )
     func linearClosers(prefix: String) {
         let source = prefix + String(repeating: "(", count: 30_000) + String(repeating: "}", count: 30_000)

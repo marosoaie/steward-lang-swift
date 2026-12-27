@@ -29,7 +29,10 @@ struct TestRepository {
             "GIT_COMMITTER_EMAIL": "ada@example.com",
         ])
         let run = try Subprocess.run(
-            URL(fileURLWithPath: "/usr/bin/env"), ["git"] + arguments, environment: environment, in: url
+            URL(fileURLWithPath: "/usr/bin/env"),
+            ["git"] + arguments,
+            environment: environment,
+            in: url,
         )
         guard run.status == 0 else {
             throw SubprocessError("git \(arguments.joined(separator: " ")) exited with \(run.status): \(run.error)")
@@ -45,7 +48,7 @@ struct TestRepository {
             let file = url.appendingPathComponent(path)
             try FileManager.default.createDirectory(
                 at: file.deletingLastPathComponent(),
-                withIntermediateDirectories: true
+                withIntermediateDirectories: true,
             )
             try Data(contents.utf8).write(to: file)
         }
@@ -59,29 +62,24 @@ struct TestRepository {
         // Steward's options for `git diff` (Git+Commands.swift), less those
         // that only matter for attributes, submodules and binary files.
         let diff = try git([
-            "-c", "core.quotePath=true", "-c", "diff.suppressBlankEmpty=false", "diff", "--no-color",
-            "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/", "-M", "--inter-hunk-context=0",
-            "--diff-algorithm=myers", "--indent-heuristic", base, head, "--",
+            "-c",
+            "core.quotePath=true",
+            "-c",
+            "diff.suppressBlankEmpty=false",
+            "diff",
+            "--no-color",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--src-prefix=a/",
+            "--dst-prefix=b/",
+            "-M",
+            "--inter-hunk-context=0",
+            "--diff-algorithm=myers",
+            "--indent-heuristic",
+            base,
+            head,
+            "--",
         ])
         return diff.isEmpty ? diff : diff + "\n"
-    }
-}
-
-/// A pull request that turns one set of files into another.
-enum SourceChange {
-    /// The context of a pull request that turns `base`'s files into
-    /// `head`'s, with the diff git writes for it.
-    static func context(from base: [String: String], to head: [String: String]) throws -> Context {
-        let repository = try TestRepository()
-        defer { repository.remove() }
-        let baseCommit = try repository.commit(base, message: "Base")
-        let headCommit = try repository.commit(head, message: "Head")
-        return try Context.fixture(diff: try repository.diff(from: baseCommit, to: headCommit), files: head)
-    }
-
-    /// The context of a pull request that turns `base` into `head` at
-    /// `Sample.path`.
-    static func context(from base: String, to head: String) throws -> Context {
-        try context(from: [Sample.path: base], to: [Sample.path: head])
     }
 }

@@ -96,7 +96,7 @@ enum RegexLines {
         let closers = Dictionary(
             uniqueKeysWithValues: [[UInt8(ascii: "\"")], [UInt8(ascii: "`")], Array("/#".utf8)].map { closer in
                 (closer, bytes.indices.filter { bytes[$0...].starts(with: closer) })
-            }
+            },
         )
         let directives = bytes.indices.filter {
             bytes[$0] == UInt8(ascii: "#") && isDirective(bytes[($0 + 1)...])
@@ -110,7 +110,7 @@ enum RegexLines {
                 isInInterpolation: literal.isInInterpolation,
                 start: start,
                 textEnd: literal.closing.endPositionBeforeTrailingTrivia.utf8Offset,
-                end: next < lineEnds.count ? lineEnds[next] : nil
+                end: next < lineEnds.count ? lineEnds[next] : nil,
             )
         }
         // In source order, a line's literals come together, and the first
@@ -121,11 +121,11 @@ enum RegexLines {
             span.end.map { opensAcrossLines(bytes[span.start..<$0]) } ?? false
         }
         .map(\.regex)
-            + spans.filter { span in
-                (span.isBare && movesCode(span, in: bytes, closers: closers))
-                    || isFollowed(span, by: directives, in: bytes)
-            }
-            .map(\.regex)
+        + spans.filter { span in
+            (span.isBare && movesCode(span, in: bytes, closers: closers))
+                || isFollowed(span, by: directives, in: bytes)
+        }
+        .map(\.regex)
         return refused.map { lines.line(of: $0) }.min()
     }
 
@@ -140,7 +140,7 @@ enum RegexLines {
         in blocks: [VersionClauses.Block],
         tokens: [TokenSyntax],
         source: String,
-        lines: SourceLines
+        lines: SourceLines,
     ) -> Int? {
         guard !blocks.isEmpty else { return nil }
         let bytes = Array(source.utf8)
@@ -150,13 +150,16 @@ enum RegexLines {
         for token in tokens where isOperator(token) {
             let start = token.positionAfterSkippingLeadingTrivia.utf8Offset
             let block = firstIndex(in: ranges) { $0.lowerBound > start } - 1
-            guard block >= 0, ranges[block].contains(start),
-                  let slash = token.text.utf8.firstIndex(of: UInt8(ascii: "/"))
+            guard
+                block >= 0,
+                ranges[block].contains(start),
+                let slash = token.text.utf8.firstIndex(of: UInt8(ascii: "/"))
                     .map({ start + token.text.utf8.distance(from: token.text.utf8.startIndex, to: $0) }),
-                  slash >= scannedTo, slash < bytes.count,
-                  // A bare literal can't start with a space or a tab.
-                  slash + 1 >= bytes.count
-                    || (bytes[slash + 1] != UInt8(ascii: " ") && bytes[slash + 1] != UInt8(ascii: "\t"))
+                slash >= scannedTo,
+                slash < bytes.count,
+                // A bare literal can't start with a space or a tab.
+                slash + 1 >= bytes.count
+                || (bytes[slash + 1] != UInt8(ascii: " ") && bytes[slash + 1] != UInt8(ascii: "\t"))
             else { continue }
             let lineEnd = bytes[slash...].firstIndex { $0 == UInt8(ascii: "\n") || $0 == UInt8(ascii: "\r") }
                 ?? bytes.count
@@ -187,20 +190,26 @@ enum RegexLines {
     /// it couldn't place counts as one it placed.
     private static func literals(in tokens: [TokenSyntax]) -> [Literal] {
         tokens.indices.compactMap { index in
-            guard tokens[index].tokenKind == .regexSlash, index + 1 < tokens.count,
-                  case .regexLiteralPattern = tokens[index + 1].tokenKind
+            guard
+                tokens[index].tokenKind == .regexSlash,
+                index + 1 < tokens.count,
+                case .regexLiteralPattern = tokens[index + 1].tokenKind
             else { return nil }
             let closingSlash = index + 2 < tokens.count && tokens[index + 2].tokenKind == .regexSlash
                 ? index + 2 : index + 1
             let isInInterpolation = Syntax(tokens[index]).ancestors.contains { $0.is(ExpressionSegmentSyntax.self) }
             // An extended literal's opening `#` stands right against its
             // slash; a closing one before a bare literal doesn't.
-            guard index > 0, case .regexPoundDelimiter = tokens[index - 1].tokenKind,
-                  tokens[index - 1].endPositionBeforeTrailingTrivia == tokens[index].positionAfterSkippingLeadingTrivia
+            guard
+                index > 0,
+                case .regexPoundDelimiter = tokens[index - 1].tokenKind,
+                tokens[index - 1].endPositionBeforeTrailingTrivia == tokens[index].positionAfterSkippingLeadingTrivia
             else {
                 return Literal(
-                    opening: tokens[index], closing: tokens[closingSlash], isBare: true,
-                    isInInterpolation: isInInterpolation
+                    opening: tokens[index],
+                    closing: tokens[closingSlash],
+                    isBare: true,
+                    isInInterpolation: isInInterpolation,
                 )
             }
             guard isInInterpolation else { return nil }
@@ -210,7 +219,7 @@ enum RegexLines {
                 opening: tokens[index - 1],
                 closing: tokens[hasClosingPound ? closingSlash + 1 : closingSlash],
                 isBare: false,
-                isInInterpolation: true
+                isInInterpolation: true,
             )
         }
     }
@@ -223,7 +232,7 @@ enum RegexLines {
         regex.ancestors.contains { node in
             node.is(ExpressionSegmentSyntax.self)
                 && node.parent?.parent?.as(StringLiteralExprSyntax.self)?.openingQuote.tokenKind
-                    == .multilineStringQuote
+                == .multilineStringQuote
         }
     }
 
@@ -334,17 +343,6 @@ enum RegexLines {
             }
         default:
             return .next(index + 1)
-        }
-    }
-
-    /// Whether `text` starts with the name of a directive, after a `#`,
-    /// which a compiler skipping a block reads wherever it stands.
-    static func isDirective(_ text: ArraySlice<UInt8>) -> Bool {
-        ["if", "elseif", "else", "endif"].contains { name in
-            text.starts(with: name.utf8) && text.dropFirst(name.utf8.count).first.map { byte in
-                !(byte == UInt8(ascii: "_") || (UInt8(ascii: "a")...UInt8(ascii: "z")).contains(byte | 0x20)
-                    || (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(byte))
-            } ?? true
         }
     }
 

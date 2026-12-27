@@ -141,7 +141,7 @@ extension Member {
         owner: MemberBlockSyntax?,
         path: String,
         lines: SourceLines,
-        caps: AccessCaps
+        caps: AccessCaps,
     ) -> [Member] {
         let (declaration, isConditional) = item
         let modifierList = declaration.asProtocol((any WithModifiersSyntax).self)?.modifiers ?? []
@@ -180,7 +180,7 @@ extension Member {
                 property: declared.property,
                 location: Location(path: path, line: lines.line(of: declared.token)),
                 lineRange: lineRange,
-                syntax: declaration
+                syntax: declaration,
             )
         }
     }
@@ -209,8 +209,9 @@ extension Member {
 
     /// Each name `declaration` declares.
     private static func names(of declaration: DeclSyntax) -> [DeclaredName] {
-        if let kind = namedKinds[declaration.kind],
-           let named = declaration.asProtocol((any NamedDeclSyntax).self) {
+        if
+            let kind = namedKinds[declaration.kind],
+            let named = declaration.asProtocol((any NamedDeclSyntax).self) {
             return [DeclaredName(kind: kind, name: named.name.unescapedText, token: named.name)]
         }
         switch declaration.as(DeclSyntaxEnum.self) {
@@ -228,7 +229,7 @@ extension Member {
                     kind: .property,
                     name: pattern.identifier.unescapedText,
                     token: pattern.identifier,
-                    property: property
+                    property: property,
                 )
             }
         case .enumCaseDecl(let enumCase):

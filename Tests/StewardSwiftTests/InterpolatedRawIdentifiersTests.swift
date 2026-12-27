@@ -1,5 +1,5 @@
-@testable import StewardSwift
 import Testing
+@testable import StewardSwift
 
 /// A source with a raw identifier in a string's interpolation that a
 /// compiler reads as code is refused.
@@ -7,20 +7,32 @@ import Testing
 struct InterpolatedRawIdentifiersTests {
     /// Sources refused, with the line of the raw identifier.
     static let refused: [(String, Int)] = [
-        ("#if compiler(>=99)\nlet s = \"\\(`a(b`)\" /*\n#endif\nclass Later {}\n"
-            + "#if compiler(>=99)\n// */\n#endif\n", 2),
-        ("#if compiler(>=99)\nlet s = \"\\(`a'b`)\" /*\n#endif\nclass Later {}\n"
-            + "#if compiler(>=99)\n// */\n#endif\n", 2),
+        (
+            "#if compiler(>=99)\nlet s = \"\\(`a(b`)\" /*\n#endif\nclass Later {}\n"
+                + "#if compiler(>=99)\n// */\n#endif\n",
+            2,
+        ),
+        (
+            "#if compiler(>=99)\nlet s = \"\\(`a'b`)\" /*\n#endif\nclass Later {}\n"
+                + "#if compiler(>=99)\n// */\n#endif\n",
+            2,
+        ),
         ("let a = 1\nlet s = \"x \\(`a)b`) y\"\n", 2),
         ("let s = \"\"\"\n\\(`a\"b`)\n\"\"\"\n", 2),
         ("let s = \"\\(f(\"\\(`a\\\\b`)\"))\"\n", 1),
         ("let s = \"\\(`a\"\\\"b`)\"\n", 1),
         // A comment's start, in a raw string, a closure and a nested
         // string's interpolation too.
-        ("#if compiler(>=99)\nlet s = \"\\(`a//b`)\" /*\n#endif\nclass Later {}\n"
-            + "#if compiler(>=99)\n// */\n#endif\n", 2),
-        ("#if compiler(>=99)\nlet s = \"\"\"\n\\(`a/*b`)\n\"\"\"\n#endif\nclass Later {}\n"
-            + "#if compiler(>=99)\n// */)\n/*\n\"\"\"\n*/\n#endif\n", 3),
+        (
+            "#if compiler(>=99)\nlet s = \"\\(`a//b`)\" /*\n#endif\nclass Later {}\n"
+                + "#if compiler(>=99)\n// */\n#endif\n",
+            2,
+        ),
+        (
+            "#if compiler(>=99)\nlet s = \"\"\"\n\\(`a/*b`)\n\"\"\"\n#endif\nclass Later {}\n"
+                + "#if compiler(>=99)\n// */)\n/*\n\"\"\"\n*/\n#endif\n",
+            3,
+        ),
         ("let s = #\"\\#(`a//b`)\"#\n", 1),
         ("let s = \"\\({ `a//b` }())\"\n", 1),
         ("let s = \"\\(f(\"\\(`a/*b`)\"))\"\n", 1),
@@ -38,8 +50,10 @@ struct InterpolatedRawIdentifiersTests {
         ("let s = \"\\(f(`a)b`))\"\n", 1),
     ]
 
-    @Test("a raw identifier in a string's interpolation holding what a compiler reads as code is refused",
-          arguments: refused)
+    @Test(
+        "a raw identifier in a string's interpolation holding what a compiler reads as code is refused",
+        arguments: refused,
+    )
     func refusesReadAsCode(source: String, line: Int) {
         #expect(throws: SwiftFile.Refusal.rawIdentifierReadAsCode(line: line)) {
             try SwiftFile(source: source, path: "A.swift")

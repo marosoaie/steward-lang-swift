@@ -1,6 +1,6 @@
-@testable import StewardSwift
 import SwiftParser
 import Testing
+@testable import StewardSwift
 
 /// Shapes spelled as the lexer splits and joins its tokens.
 extension NestingScanTests {
@@ -61,10 +61,14 @@ extension NestingScanTests {
         ("let a = true\nlet v = " + String(repeating: ".\u{301}.if ", count: 600) + "a", .prefixKeywords),
         // A `<` after a `.` is an operator's alone; and U+3021 to U+302F go
         // on an operator they're glued to.
-        ("let a = true, v = 1\nlet r = " + String(repeating: "..<if ", count: 600) + "a { 1 } else { 2 }\n",
-         .prefixKeywords),
-        ("let a = true, v = 1\nlet r = " + String(repeating: ".<if ", count: 600) + "a { 1 } else { 2 }\n",
-         .prefixKeywords),
+        (
+            "let a = true, v = 1\nlet r = " + String(repeating: "..<if ", count: 600) + "a { 1 } else { 2 }\n",
+            .prefixKeywords,
+        ),
+        (
+            "let a = true, v = 1\nlet r = " + String(repeating: ".<if ", count: 600) + "a { 1 } else { 2 }\n",
+            .prefixKeywords,
+        ),
         (casts("0..<1.5as\nDouble"), .conditionalOperators),
         ("let a = true\nlet r = " + String(repeating: "+\u{3021}if ", count: 600) + "a {}\n", .prefixKeywords),
         ("let a = true\nlet r = " + String(repeating: ".\u{3021}.if ", count: 600) + "a {}\n", .prefixKeywords),
@@ -109,14 +113,21 @@ extension NestingScanTests {
     /// Starts of a source that a line end, escaped or not, ends, and the
     /// line, by line feeds, that what follows starts on.
     static let lineEndCases: [(start: String, line: Int)] = [
-        ("// note\r", 1), ("let s = \"open\r", 1), ("let s = #\"open\r", 1), ("let s = \"\\(\"open\r", 1),
-        ("let s = \"open\\\n", 2), ("let s = \"open\\\r", 1), ("let s = \"open\\\r\n", 2),
-        ("let s = #\"open\\#\n", 2), ("let s = #\"open\\#\r", 1), ("let s = #\"open\\\n", 2),
+        ("// note\r", 1),
+        ("let s = \"open\r", 1),
+        ("let s = #\"open\r", 1),
+        ("let s = \"\\(\"open\r", 1),
+        ("let s = \"open\\\n", 2),
+        ("let s = \"open\\\r", 1),
+        ("let s = \"open\\\r\n", 2),
+        ("let s = #\"open\\#\n", 2),
+        ("let s = #\"open\\#\r", 1),
+        ("let s = #\"open\\\n", 2),
     ]
 
     @Test(
         "a line comment and a single-line string end at a line end, escaped or not, as the lexer ends them",
-        arguments: lineEndCases
+        arguments: lineEndCases,
     )
     func lineEndEndsLine(start: String, line: Int) {
         let tokens = Parser.parse(source: start + "let x = [[a]]").tokens(viewMode: .sourceAccurate)

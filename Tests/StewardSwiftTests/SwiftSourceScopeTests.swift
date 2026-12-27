@@ -241,7 +241,7 @@ struct SwiftSourceScopeTests {
             """
         let context = try SourceChange.context(
             from: ["Sources/Old.swift": source],
-            to: ["Sources/New.swift": source]
+            to: ["Sources/New.swift": source],
         )
         let check: @Sendable (SwiftFile) -> [Finding] = { file in
             Self.everyFunction(file) + [.warning("named for its type", at: Location(path: file.path))]
@@ -285,7 +285,7 @@ extension SwiftSourceScopeTests {
         _ scope: SwiftSourceScope,
         from base: String,
         to head: String,
-        by check: @escaping @Sendable (SwiftFile) -> [Finding] = everyFunction
+        by check: @escaping @Sendable (SwiftFile) -> [Finding] = everyFunction,
     ) async throws -> [String] {
         let context = try SourceChange.context(from: base, to: head)
         return try await Rule.swiftSource("Scoped", reporting: scope, check).evaluate(context).map(\.text)

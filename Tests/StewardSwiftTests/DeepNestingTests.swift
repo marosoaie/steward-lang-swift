@@ -1,6 +1,6 @@
-@testable import StewardSwift
 import StewardTesting
 import Testing
+@testable import StewardSwift
 
 /// Source nested far deeper than real code, read from `async` code, as a
 /// Dangerfile's rules are: on macOS its threads have 512 KiB stacks, which
@@ -41,7 +41,7 @@ struct DeepNestingTests {
 
     @Test(
         "a shape nested 20,000 deep is read or refused, never trapping, from async code",
-        arguments: Shape.allCases
+        arguments: Shape.allCases,
     )
     func deep(shape: Shape) async {
         let source = shape.source(depth: 20_000)

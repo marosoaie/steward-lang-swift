@@ -12,7 +12,7 @@ struct FunctionDeclarationTests {
             ("static func == (lhs: A, rhs: A) -> Bool { true }", "=="),
             ("prefix func √ (x: Double) -> Double { x }", "√"),
             ("func load<T>(_ value: T) {}", "load"),
-        ]
+        ],
     )
     func name(source: String, name: String) throws {
         #expect(try Sample.function(source).name == name)
@@ -30,7 +30,7 @@ struct FunctionDeclarationTests {
             ("static func f() {}", false, false, true),
             ("class func f() {}", false, false, true),
             ("public static func f() async throws {}", true, true, true),
-        ]
+        ],
     )
     func effects(source: String, isAsync: Bool, isThrowing: Bool, isStatic: Bool) throws {
         let function = try Sample.function(source)
@@ -49,7 +49,7 @@ struct FunctionDeclarationTests {
             ("func f() -> some View { EmptyView() }", "some View"),
             ("func f() -> (Int) -> Void { { _ in } }", "(Int) -> Void"),
             ("func f() -> Void {}", "Void"),
-        ] as [(String, TypeName?)]
+        ] as [(String, TypeName?)],
     )
     func returnType(source: String, returnType: TypeName?) throws {
         #expect(try Sample.function(source).returnType == returnType)
@@ -69,8 +69,12 @@ struct FunctionDeclarationTests {
             """)
         let parameter = { (label: String?, name: String, type: TypeName, variadic: Bool, value: String?, line: Int) in
             Parameter(
-                label: label, name: name, type: type, isVariadic: variadic, defaultValue: value,
-                location: Location(path: Sample.path, line: line)
+                label: label,
+                name: name,
+                type: type,
+                isVariadic: variadic,
+                defaultValue: value,
+                location: Location(path: Sample.path, line: line),
             )
         }
         #expect(function.parameters == [
@@ -100,7 +104,9 @@ struct FunctionDeclarationTests {
         #expect(function.attributes == [
             Attribute(name: "MainActor", arguments: nil, location: location(1)),
             Attribute(
-                name: "available", arguments: #"*, deprecated, message: "Use load(from:)""#, location: location(2)
+                name: "available",
+                arguments: #"*, deprecated, message: "Use load(from:)""#,
+                location: location(2),
             ),
             Attribute(name: "inline", arguments: "never", location: location(4)),
             Attribute(name: "inlinable", arguments: nil, location: location(6)),
@@ -182,7 +188,7 @@ struct FunctionDeclarationTests {
             "static func load(from url: URL) {}",
             "public func load(from url: URL) {}",
             "func fetch(from url: URL) {}",
-        ]
+        ],
     )
     func signaturesDiffer(variant: String) throws {
         let base = try Sample.function("func load(from url: URL) {}").signature

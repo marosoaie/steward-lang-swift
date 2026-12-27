@@ -5,7 +5,8 @@ import Testing
 struct MemberAttributeTests {
     @Test("a member's attributes keep their arguments and spelling, and those in every branch of an #if count")
     func memberAttributes() throws {
-        let members = try #require(try Sample.file("""
+        let members = try #require(try Sample.file(
+            """
             final class Feed: ObservableObject {
                 @Published var items: [Item] = []
                 @Combine.Published private(set) var isLoading = false
@@ -18,7 +19,8 @@ struct MemberAttributeTests {
                 var all: [Item] { items }
                 var count = 0
             }
-            """).memberBlocks.first).members
+            """,
+        ).memberBlocks.first).members
         let location = { Location(path: Sample.path, line: $0) }
         #expect(members.map(\.name) == ["items", "isLoading", "all", "count"])
         #expect(members.map(\.attributes) == [
@@ -35,7 +37,8 @@ struct MemberAttributeTests {
 
     @Test("the names a declaration declares share its attributes, in a type or an extension")
     func sharedAttributes() throws {
-        let blocks = try Sample.file("""
+        let blocks = try Sample.file(
+            """
             final class Feed {
                 @MainActor var a, b: Int
                 @MainActor var (c, d) = (1, 2)
@@ -47,7 +50,8 @@ struct MemberAttributeTests {
             extension Feed {
                 @MainActor static let shared = Feed(), empty = Feed()
             }
-            """).memberBlocks
+            """,
+        ).memberBlocks
         let attributes = blocks.map { block in block.members.map { "\($0.name) \($0.attributes.map(\.name))" } }
         #expect(attributes == [
             [#"a ["MainActor"]"#, #"b ["MainActor"]"#, #"c ["MainActor"]"#, #"d ["MainActor"]"#, "e []"],
@@ -86,7 +90,8 @@ struct MemberAttributeTests {
 
     @Test("a rule finds the types with a published property, as issue #11 shows it")
     func publishedRecipe() throws {
-        let types = try Sample.file("""
+        let types = try Sample.file(
+            """
             final class Feed: ObservableObject {
                 @Published var items: [Item] = []
             }
@@ -96,7 +101,8 @@ struct MemberAttributeTests {
             final class Cache {
                 @MainActor var items: [Item] = []
             }
-            """).types
+            """,
+        ).types
         let published = types.filter { declaration in
             declaration.members.contains { member in
                 member.kind == .property && member.attributes.contains { attribute in

@@ -19,7 +19,7 @@ struct TypeNameTests {
             ("[Module /* why */ .Holder]", "[Module.Holder]"),
             ("Result<Module .Value, any Error>", "Result<Module.Value, any Error>"),
             ("Int . Type", "Int.Type"),
-        ]
+        ],
     )
     func spelling(type: String, spelling: String) throws {
         let function = try Sample.function("func f(_ x: \(type)) {}")
@@ -32,7 +32,7 @@ struct TypeNameTests {
             ("[String:Int]", "[String: Int]"),
             ("Result<Data,Error>", "Result<Data, Error>"),
             ("( Int )->Void", "(Int) -> Void"),
-        ]
+        ],
     )
     func equalApartFromWhitespace(lhs: String, rhs: String) {
         #expect(TypeName(lhs) == TypeName(rhs))
@@ -43,12 +43,17 @@ struct TypeNameTests {
     @Test(
         "names that resolve to the same type but are spelled differently aren't equal",
         arguments: [
-            ("Int?", "Optional<Int>"), ("Swift.Int", "Int"), ("[Int]", "Array<Int>"),
+            ("Int?", "Optional<Int>"),
+            ("Swift.Int", "Int"),
+            ("[Int]", "Array<Int>"),
             // Whitespace between two words separates them.
-            ("any Error", "anyError"), ("some P", "someP"), ("inout Int", "inoutInt"), ("any 😀", "any😀"),
+            ("any Error", "anyError"),
+            ("some P", "someP"),
+            ("inout Int", "inoutInt"),
+            ("any 😀", "any😀"),
             // Precomposed and decomposed, as the compiler tells them apart.
             ("Caf\u{E9}", "Cafe\u{301}"),
-        ]
+        ],
     )
     func spellingNotResolution(lhs: String, rhs: String) {
         #expect(TypeName(lhs) != TypeName(rhs))
@@ -74,20 +79,38 @@ struct TypeNameTests {
             return String(String.UnicodeScalarView(kept))
         }
         let bases = [
-            "[String: Int]", "any Error", "anyError", "inout Int", "Result<Data, any Error>", "some P",
-            "(Int) async throws -> Void", "any 😀", "any😀", "Dictionary<String, [Int]>", "@escaping () -> Void",
-            "Int?", "$T", "_Foo", "a1 b2", "a1b2", "Combine.Published", "é x", "",
+            "[String: Int]",
+            "any Error",
+            "anyError",
+            "inout Int",
+            "Result<Data, any Error>",
+            "some P",
+            "(Int) async throws -> Void",
+            "any 😀",
+            "any😀",
+            "Dictionary<String, [Int]>",
+            "@escaping () -> Void",
+            "Int?",
+            "$T",
+            "_Foo",
+            "a1 b2",
+            "a1b2",
+            "Combine.Published",
+            "é x",
+            "",
         ]
         let whitespace = [" ", "  ", "\t", "\n", "\r\n", "\u{A0}", "\u{2003}", " \n\t ", "\u{3000}"]
         var generator = SeededGenerator(seed: 16)
-        let variants = bases.flatMap { base in
-            (0..<12).map { _ in
+        // Draw from one deterministic stream across all bases and mutations.
+        var variants: [String] = []
+        for base in bases {
+            for _ in 0..<12 {
                 var scalars = Array(base.unicodeScalars)
-                (0..<Int.random(in: 1...3, using: &generator)).forEach { _ in
+                for _ in 0..<Int.random(in: 1...3, using: &generator) {
                     let at = Int.random(in: 0...scalars.count, using: &generator)
                     scalars.insert(contentsOf: whitespace.randomElement(using: &generator)!.unicodeScalars, at: at)
                 }
-                return String(String.UnicodeScalarView(scalars))
+                variants.append(String(String.UnicodeScalarView(scalars)))
             }
         }
         let spellings = bases + variants

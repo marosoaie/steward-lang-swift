@@ -1,6 +1,6 @@
-@testable import StewardSwift
 import SwiftParser
 import Testing
+@testable import StewardSwift
 
 /// A source in which a comment or literal that starts after a bare-slash
 /// regex literal, on its line, runs onto later lines is refused.
@@ -10,32 +10,50 @@ struct RegexLinesTests {
     static let refused: [(String, Int)] = [
         ("#if compiler(>=99)\nlet r = /a\"/ /* \"\n#endif\nclass Later {}\n#if compiler(>=99)\n// */\n#endif\n", 2),
         ("#if compiler(>=99)\nlet r = /a\"/ /* \"\n#endif\nclass Later {}\n#if compiler(>=99)\n*/\n#endif\n", 2),
-        ("func g(_ op: (Int, Int) -> Int, _ s: String) {}\n"
-            + "func f() { g(/,\"/ /* \")\n}\nclass Later {}\n// */ ) }\n", 2),
+        (
+            "func g(_ op: (Int, Int) -> Int, _ s: String) {}\n"
+                + "func f() { g(/,\"/ /* \")\n}\nclass Later {}\n// */ ) }\n",
+            2,
+        ),
         ("let r = /a/ /* open\nclass Later {}\n*/\n", 1),
         ("let r = /a/ /** open\nclass Later {}\n*/\n", 1),
         ("let r = /a/; let s = \"\"\"\nclass Later {}\n\"\"\"\n", 1),
         ("let r = /a/; let t = #/\nclass Later {}\n/#\n", 1),
         // After a literal that closes on the line.
         ("let r = /a/; let s = \"b\" /* open\nclass Later {}\n*/\n", 1),
-        ("#if compiler(>=99)\nlet r = /a\"/; let s = \"b\" /* \"\n#endif\nclass Later {}\n"
-            + "#if compiler(>=99)\n// */\n#endif\n", 2),
+        (
+            "#if compiler(>=99)\nlet r = /a\"/; let s = \"b\" /* \"\n#endif\nclass Later {}\n"
+                + "#if compiler(>=99)\n// */\n#endif\n",
+            2,
+        ),
         // A carriage return ends a line too.
         ("let r = /a/ /* open\rclass Later {}\r*/\r", 1),
         ("let a = /x/\nlet r = /a/ /* open\nclass Later {}\n*/\n", 2),
         // An opener inside the literal, or in a string another reading of
         // the line closes before it.
-        ("prefix operator /\nprefix func / (s: String) -> String { s }\nlet r = /\"/ + \" /*\"\n"
-            + "let s = \"\"\"\n*/\nclass Later {}\n/*\n\"\"\"\n// */\n", 3),
-        ("#if compiler(>=99)\nlet r = /a\\/* b/\n#endif\nlet s = \"\"\"\n*/\n#endif\n"
-            + "class Later {}\n/*\n\"\"\"\n// */\n", 2),
-        ("#if compiler(>=99)\nlet r = /x #/\n#endif\nlet s = \"\"\"\n/#\n#endif\n"
-            + "class Later {}\n/*\n\"\"\"\n// */\n", 2),
+        (
+            "prefix operator /\nprefix func / (s: String) -> String { s }\nlet r = /\"/ + \" /*\"\n"
+                + "let s = \"\"\"\n*/\nclass Later {}\n/*\n\"\"\"\n// */\n",
+            3,
+        ),
+        (
+            "#if compiler(>=99)\nlet r = /a\\/* b/\n#endif\nlet s = \"\"\"\n*/\n#endif\n"
+                + "class Later {}\n/*\n\"\"\"\n// */\n",
+            2,
+        ),
+        (
+            "#if compiler(>=99)\nlet r = /x #/\n#endif\nlet s = \"\"\"\n/#\n#endif\n"
+                + "class Later {}\n/*\n\"\"\"\n// */\n",
+            2,
+        ),
         ("let r = /a/; let t = #/   \nclass Later {}\n/#\n", 1),
         // In a multi-line string's interpolation, which the two readings
         // can close on different lines, at any depth.
-        ("func g(_ a: (Int, Int) -> Int, _ b: ((Int, Int) -> Int, Int)) -> Int { 0 }\nlet s = \"\"\"\n"
-            + "\\(g(/, (/, 1))\n+ { () -> Int in class Later {}; return 0 }())\n\"\"\"\n", 3),
+        (
+            "func g(_ a: (Int, Int) -> Int, _ b: ((Int, Int) -> Int, Int)) -> Int { 0 }\nlet s = \"\"\"\n"
+                + "\\(g(/, (/, 1))\n+ { () -> Int in class Later {}; return 0 }())\n\"\"\"\n",
+            3,
+        ),
         ("let s = #\"\"\"\n\\#(f(\"\\(/a/)\"))\n\"\"\"#\n", 2),
         // Conservatively, an opener closed on the line, or in a string.
         ("let r = /a/ /* closed */\nclass Kept {}\n", 1),
@@ -44,15 +62,21 @@ struct RegexLinesTests {
         // Braces that, read as code, as a compiler that doesn't take the
         // literal for one reads it, don't nest: in Swift 5 mode, with
         // `/` operators, the struct closes on line 6.
-        (Self.operators("Int") + "let one = 1\nprivate struct P { static let a = /one } ; let b = one/\n"
-            + "public func undocumented() -> Int { 0 }\nlet c = /one; do { let d = one/ }\n", 6),
+        (
+            Self.operators("Int") + "let one = 1\nprivate struct P { static let a = /one } ; let b = one/\n"
+                + "public func undocumented() -> Int { 0 }\nlet c = /one; do { let d = one/ }\n",
+            6,
+        ),
         ("let r = /x } struct Q { y/\nclass Later {}\n", 1),
         ("let r = /x {/\nclass Later {}\nlet s = /}/\n", 1),
         // Read so, a string, raw identifier, comment or extended regex that
         // doesn't close in the literal, then a brace on its line: the struct
         // is a string to a compiler in Swift 5 mode, and code to the parser.
-        (Self.operators("String") + "let a = /\"/ ; private struct H { let b = /\"/\n"
-            + "public func undocumented() -> Int { 0 }\nlet c = /\"/ ; } ; let d = /\"/\n", 5),
+        (
+            Self.operators("String") + "let a = /\"/ ; private struct H { let b = /\"/\n"
+                + "public func undocumented() -> Int { 0 }\nlet c = /\"/ ; } ; let d = /\"/\n",
+            5,
+        ),
         ("let r = /#\"/ ; struct H {} ; let s = \"\"\n", 1),
         ("let r = /`/ ; struct H { let s = /`/\n", 1),
         ("let r = /a\\// ; struct H {\n}\n", 1),
@@ -64,19 +88,19 @@ struct RegexLinesTests {
             "func g(_ op: (Int, Int) -> Int, _ s: String) -> Int { 0 }\npublic struct LoadResult { public init() {} }\n"
                 + "let q = g(/,\"/) // \"); public struct Hidden\n{\n  public init() {}\n"
                 + "  public func undocumented() -> LoadResult { LoadResult() }\n}\nprint(Hidden().undocumented())\n",
-            3
+            3,
         ),
         (
             "#if compiler(>=99)\nlet r = /a\"/; #endif // \"\npublic class Decoy { public func documented() {} }\n"
                 + "#if compiler(>=99)\nlet r2 = /a\"/ // \" #endif\n#endif\nprint(\"built\")\n",
-            2
+            2,
         ),
         // A directive in the literal, which a compiler skipping the block
         // reads as one.
         (
             "#if compiler(>=99)\nlet r = /a#if b/\n#endif\npublic class Decoy { public func documented() {} }\n"
                 + "#if compiler(>=99)\nlet r2 = /a#endif/\n#endif\nprint(\"built\")\n",
-            2
+            2,
         ),
         // A directive on the literal's line, which a compiler skipping the
         // block reads or doesn't whatever the literal holds.
@@ -84,31 +108,31 @@ struct RegexLinesTests {
             "public struct A {\n#if compiler(>=99)\n  struct B {\n    let q = /\"/; #if compiler(>=99)\n"
                 + "#else\n    public func undocumented() -> Int { 7 }\n#endif\n#if compiler(>=99)\n"
                 + "    let q3 = /\"/; #endif\n  }\n#endif\n}\nprint(A().undocumented())\n",
-            4
+            4,
         ),
         (
             "#if compiler(>=99)\nlet r = /\"/; #endif\npublic class Decoy { public func documented() {} }\n"
                 + "let q = /\"/; #if compiler(>=99)\n#endif\nprint(\"built\")\n",
-            2
+            2,
         ),
         (
             "public struct A {\n#if compiler(>=99)\n  struct B {\n"
                 + "    let r = /`\\\"`/ + \"#elseif true //\"\n    public func undocumented() -> Int { 7 }\n"
                 + "#if compiler(>=99)\n    let q = /\"/; #endif\n  }\n#endif\n#if compiler(>=99)\n"
                 + "  let q2 = /\"/; #if compiler(>=99)\n#endif\n#endif\n}\nprint(A().undocumented())\n",
-            4
+            4,
         ),
         (
             "public struct A {\n#if compiler(>=99)\n  struct B {\n"
                 + "    let r = /'\"' \"/ + \"#elseif true //\"\n    public func undocumented() -> Int { 7 }\n"
                 + "#if compiler(>=99)\n    let q = /\"/; #endif\n  }\n#endif\n#if compiler(>=99)\n"
                 + "  let q2 = /\"/; #if compiler(>=99)\n#endif\n#endif\n}\nprint(A().undocumented())\n",
-            4
+            4,
         ),
         (
             "#if compiler(>=99)\nlet r = /`\\\"`/ + \"#elseif true //\"\n"
                 + "public class Loose { public func undocumented() {} }\n#endif\nprint(Loose())\n",
-            2
+            2,
         ),
         ("#if compiler(>=99)\nlet r = /'/; #endif // '\nclass Loose {}\n#endif\n", 2),
         // A literal the parser leaves as text it couldn't place, where a
@@ -119,7 +143,7 @@ struct RegexLinesTests {
         (
             "#if compiler(>=99)\n#sourceLocation(file: /a\"/ /* \"\n#endif\nclass Later {}\n#if compiler(>=99)\n"
                 + "// */\n#endif\n",
-            2
+            2,
         ),
         // A bare literal after an extended literal's closing `#`, and an
         // interpolation in the bytes, read as code, of a literal that ends
@@ -127,7 +151,7 @@ struct RegexLinesTests {
         (
             "#if compiler(>=99)\nlet r = #/a/#\n/b\"/ /* \"\n#endif\nclass Loose {}\n"
                 + "#if compiler(>=99)\n// */\n#endif\n",
-            3
+            3,
         ),
         (
             "prefix operator /\npostfix operator /\nprefix func / (v: Int) -> Int { v }\n"
@@ -135,7 +159,7 @@ struct RegexLinesTests {
                 + "private struct P { let a = /1 + \"(\\(1)\".count }; let q = 1/\npublic struct LoadResult {}\n"
                 + "public class Loose { public func load() -> LoadResult { LoadResult() } }\n"
                 + "let w = /\"(\\(1)\" + [1].map { x in x/\n}\n",
-            6
+            6,
         ),
         // An extended literal in an interpolation, whose end a compiler
         // finds by a scan that knows no regex literal: with an opener after
@@ -143,17 +167,17 @@ struct RegexLinesTests {
         (
             "#if compiler(>=99)\nlet s = \"\\(#/\"/# + /* \")\"\n#endif\nclass Loose {}\n"
                 + "#if compiler(>=99)\n// */ 1)\"\n#endif\n",
-            2
+            2,
         ),
         (
             "#if compiler(>=99)\nlet s = \"\\(#/\"\"\"/#)\"\n/*\n\"\"\"\n#endif\nclass Loose {}\n"
                 + "#if compiler(>=99)\n// */\n#endif\n",
-            2
+            2,
         ),
         (
             "#if compiler(>=99)\nlet s = \"\"\"\n\\( #/)\"\"\"/# )\n#endif\nclass Loose {}\n"
                 + "#if compiler(>=99)\n/*\n\"\"\"\n// */\n#endif\n",
-            3
+            3,
         ),
         // A literal in a one-line string's interpolation, whose bytes, read
         // as code, hold parentheses that don't nest: a compiler ends the
@@ -163,7 +187,7 @@ struct RegexLinesTests {
                 + "func h(_ s: String) -> Int { 0 }\nfunc k(_ c: () -> Void) -> Int { 0 }\npublic struct Outer {\n"
                 + "    let v = \"\\(q(/, (/)) + h(\" + k { \"))\"\n    public class Loose {}\n"
                 + "    public func member() {}\n    let w = \"\\(q(/, (/)) + h(\" }; let z = \"))\"\n}\n",
-            5
+            5,
         ),
         // Conservatively, an escaped `(` in a literal in an interpolation.
         ("let s = \"\\(s.contains(/\\(/))\"\nclass Kept {}\n", 1),
@@ -244,9 +268,12 @@ struct RegexLinesTests {
     @Test(
         "a file of many regex literals is checked in linear time: 16,000 take under seven times 4,000's",
         arguments: [
-            ("\n", false, "/a/"), (";", false, "/a/"), ("; ", false, "/a/"), (";", true, "/a/"),
+            ("\n", false, "/a/"),
+            (";", false, "/a/"),
+            ("; ", false, "/a/"),
+            (";", true, "/a/"),
             (";", false, "/\"/ {}"),
-        ]
+        ],
     )
     func manyRegexes(separator: String, trailed: Bool, literal: String) {
         let checking = { (count: Int) -> () -> Int? in

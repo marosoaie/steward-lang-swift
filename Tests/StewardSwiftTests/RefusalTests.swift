@@ -1,6 +1,6 @@
 import Foundation
-@testable import StewardSwift
 import Testing
+@testable import StewardSwift
 
 @Suite("Refusals")
 struct RefusalTests {
@@ -13,39 +13,39 @@ struct RefusalTests {
     static let shapes: [(String, Refusal)] = [
         (
             "let a = 1\nlet x = " + nested("[", "]", depth: 22, inner: "1"),
-            .nestingTooDeep(.squareBrackets, line: 2, limit: 1 << 22)
+            .nestingTooDeep(.squareBrackets, line: 2, limit: 1 << 22),
         ),
         ("let x: " + nested("A<", ">", depth: 600, inner: "B"), .nestingTooDeep(.angleBrackets, line: 1, limit: 512)),
         (
             nested("#if A\n", "#endif\n", depth: 600, inner: ""),
-            .nestingTooDeep(.conditionalCompilation, line: 513, limit: 512)
+            .nestingTooDeep(.conditionalCompilation, line: 513, limit: 512),
         ),
         (
             nested("/**/#if A\n", "#endif\n", depth: 600, inner: ""),
-            .nestingTooDeep(.conditionalCompilation, line: 513, limit: 512)
+            .nestingTooDeep(.conditionalCompilation, line: 513, limit: 512),
         ),
         (
             "let x = " + nested("\"\\(", ")\"", depth: 600, inner: "1"),
-            .nestingTooDeep(.interpolation, line: 1, limit: 512)
+            .nestingTooDeep(.interpolation, line: 1, limit: 512),
         ),
         // Without their counters, these would be read and refused only
         // after the parse, as too deep a tree: at a few thousand levels,
         // they overflow the parse's stack first.
         (
             "let a = true\nlet x = " + nested("a ? ", " : a", depth: 600, inner: "a"),
-            .nestingTooDeep(.conditionalOperators, line: 2, limit: 512)
+            .nestingTooDeep(.conditionalOperators, line: 2, limit: 512),
         ),
         (
             "func f() throws -> Int { 1 }\nlet x = " + String(repeating: "try ", count: 600) + "f()",
-            .nestingTooDeep(.prefixKeywords, line: 2, limit: 512)
+            .nestingTooDeep(.prefixKeywords, line: 2, limit: 512),
         ),
         (
             "typealias A = Int\nlet x: " + String(repeating: "(A) -> ", count: 600) + "A",
-            .nestingTooDeep(.functionTypes, line: 2, limit: 512)
+            .nestingTooDeep(.functionTypes, line: 2, limit: 512),
         ),
         (
             "let a = true\nif a {}" + String(repeating: " else if a {}", count: 600),
-            .nestingTooDeep(.prefixKeywords, line: 2, limit: 512)
+            .nestingTooDeep(.prefixKeywords, line: 2, limit: 512),
         ),
     ]
 
@@ -72,7 +72,7 @@ struct RefusalTests {
         "a parse that runs out of time is refused, and no other starts until it ends",
         // Five minutes, as the slow suites beside it have: alone the test takes
         // 6 s, and a slow runner's contention adds to that.
-        .timeLimit(.minutes(5))
+        .timeLimit(.minutes(5)),
     )
     func timeOutAndRunaway() throws {
         // About a megabyte of ordinary code: a few seconds to parse in a debug
@@ -114,7 +114,7 @@ struct RefusalTests {
             (.earlierParseStillRunning, "An earlier file's parse ran out of time"),
             (.regexFollowedAcrossLines(line: 2), "Line 2 has a `/…/` literal"),
             (.rawIdentifierReadAsCode(line: 4), "Line 4 has a raw identifier"),
-        ]
+        ],
     )
     func descriptions(refusal: Refusal, text: String) {
         #expect(refusal.description.contains(text), "\(refusal.description)")

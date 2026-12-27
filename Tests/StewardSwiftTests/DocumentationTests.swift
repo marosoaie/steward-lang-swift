@@ -53,14 +53,25 @@ struct DocumentationTests {
             """)
         #expect(file.types.map(\.documentation) == ["A type.", "A nested type.", "A protocol.", "A class."])
         #expect(file.memberBlocks.map(\.documentation) == [
-            "A type.", "A nested type.", "An extension.", "A protocol.", "A class.",
+            "A type.",
+            "A nested type.",
+            "An extension.",
+            "A protocol.",
+            "A class.",
         ])
         #expect(file.functions.map(\.documentation) == ["A function.", nil])
         let members = file.memberBlocks.flatMap(\.members)
         #expect(members.map { "\($0.kind) \($0.documentation ?? "none")" } == [
-            "function A function.", "initializer An initializer.", "subscript A subscript.",
-            "property A property.", "type A nested type.", "typeAlias A type alias.", "macroExpansion A macro.",
-            "case A case.", "function none", "associatedType An associated type.",
+            "function A function.",
+            "initializer An initializer.",
+            "subscript A subscript.",
+            "property A property.",
+            "type A nested type.",
+            "typeAlias A type alias.",
+            "macroExpansion A macro.",
+            "case A case.",
+            "function none",
+            "associatedType An associated type.",
             "deinitializer A deinitializer.",
         ])
     }
@@ -80,19 +91,22 @@ struct DocumentationTests {
             }
             """)
         #expect(file.memberBlocks.map { $0.members.map(\.documentation) } == [
-            ["Shared.", "Shared.", "Shared too.", "Shared too."], ["Cases.", "Cases."],
+            ["Shared.", "Shared.", "Shared too.", "Shared too."],
+            ["Cases.", "Cases."],
         ])
     }
 
     @Test("a doc comment above #warning is the macro's, not the function's after it")
     func macroBetween() throws {
-        let members = try #require(try Sample.file("""
+        let members = try #require(try Sample.file(
+            """
             struct Feed {
                 /// A
                 #warning("todo")
                 func load() {}
             }
-            """).memberBlocks.first).members
+            """,
+        ).memberBlocks.first).members
         #expect(members.map(\.documentation) == ["A", nil])
     }
 
@@ -120,7 +134,7 @@ struct DocumentationTests {
             ("/**\r\n * A\r\n * B\r\n */", "A\nB"),
             ("/**\r\n A\r\n   B\r\n */", "A\n  B"),
             ("/** A\r\n B */", "A\nB "),
-        ]
+        ],
     )
     func crlfBlockComments(comment: String, text: String) throws {
         let crlf = try Sample.file(comment + "\r\nfunc f() {}")
@@ -137,7 +151,7 @@ struct DocumentationTests {
             ("/**\n * Text\n **/\nfunc f() {}", "Text"),
             ("struct S {\n    /**\n     * Text\n     **/\n    func f() {}\n}", "Text"),
             ("/**\n * A\n **/\n/// B\nfunc f() {}", "A\n\n B"),
-        ]
+        ],
     )
     func starClosers(source: String, text: String) throws {
         #expect(try Sample.file(source).functions.map(\.documentation) == [text])

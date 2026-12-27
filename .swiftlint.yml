@@ -10,6 +10,8 @@ included:
   - Dangerfile/Tests
 
 opt_in_rules:
+  - one_declaration_per_file
+  - file_name
   # Functional style (AGENTS.md: combinators over loops).
   - contains_over_filter_count
   - contains_over_filter_is_empty
@@ -45,12 +47,19 @@ disabled_rules:
   - optional_data_string_conversion
 
 line_length:
-  warning: 120
+  warning: 200
   error: 200
-  ignores_urls: true
+  ignores_urls: false
 
 identifier_name:
   # lo/hi/i are idiomatic in byte-level scanning and binary-search code;
   # keep the rule for casing but drop the length floor.
   min_length:
     warning: 1
+
+one_declaration_per_file:
+  severity: error
+
+file_name:
+  severity: error
+  suffix_pattern: '\+[A-Z][A-Za-z0-9]*'

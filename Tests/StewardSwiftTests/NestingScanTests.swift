@@ -1,5 +1,5 @@
-@testable import StewardSwift
 import Testing
+@testable import StewardSwift
 
 @Suite("Nesting scan")
 struct NestingScanTests {
@@ -19,7 +19,7 @@ struct NestingScanTests {
         (nested("/**/#if A\n", "#endif\n", depth: 513, inner: ""), Excess(shape: .conditionalCompilation, line: 513)),
         (
             nested("let a = 1; #if A\n", "#endif\n", depth: 513, inner: ""),
-            Excess(shape: .conditionalCompilation, line: 513)
+            Excess(shape: .conditionalCompilation, line: 513),
         ),
         (nested("\u{0C}#if A\n", "#endif\n", depth: 513, inner: ""), Excess(shape: .conditionalCompilation, line: 513)),
         (nested("#if A\r", "#endif\r", depth: 513, inner: ""), Excess(shape: .conditionalCompilation, line: 1)),
@@ -37,7 +37,7 @@ struct NestingScanTests {
         // An `if` inside each block doesn't end the chain around it.
         (
             "if a { if b {} }" + String(repeating: " else if a { if b {} else if c {} }", count: 513),
-            Excess(shape: .prefixKeywords, line: 1)
+            Excess(shape: .prefixKeywords, line: 1),
         ),
     ]
 
@@ -116,7 +116,7 @@ struct NestingScanTests {
         ("if case " + String(repeating: "let ", count: 600) + "x = y {}", .prefixKeywords),
         (
             "let x = " + String(repeating: String(repeating: "try ", count: 400) + "if a,\n", count: 2) + "a {} {}",
-            .prefixKeywords
+            .prefixKeywords,
         ),
         ("let x = " + String(repeating: "try\n// c\n", count: 600) + "a", .prefixKeywords),
         // Spelled as the lexer reads them: a `?` bound to nothing before it,
@@ -124,7 +124,7 @@ struct NestingScanTests {
         // lexer skips; and a declaration word that is a name.
         (
             "let x = " + String(repeating: "a ?", count: 600) + "a" + String(repeating: " :a", count: 600),
-            .conditionalOperators
+            .conditionalOperators,
         ),
         ("let x = " + nested("a ?\u{0B}", " : a", depth: 600), .conditionalOperators),
         ("let x = " + nested("a/**/? ", " : a", depth: 600), .conditionalOperators),
@@ -142,23 +142,23 @@ struct NestingScanTests {
         (
             "let x = " + String(repeating: "a ? b + b\nis T || ", count: 600) + "a"
                 + String(repeating: " : a", count: 600),
-            .conditionalOperators
+            .conditionalOperators,
         ),
         (
             "let x = " + String(repeating: "a ? b as\nT ? ", count: 600) + "a"
                 + String(repeating: " : a : a", count: 600),
-            .conditionalOperators
+            .conditionalOperators,
         ),
         (
             "let x = " + String(repeating: "a ? f {} x: {} + ", count: 600) + "a"
                 + String(repeating: " : a", count: 600),
-            .conditionalOperators
+            .conditionalOperators,
         ),
         ("let x = " + String(repeating: "if a...", count: 600) + nested("a {}", " {}", depth: 600), .prefixKeywords),
         (
             "let x = " + String(repeating: String(repeating: "if a == ", count: 400) + "if a {}\nas T == ", count: 2)
                 + "a" + String(repeating: " {}", count: 802),
-            .prefixKeywords
+            .prefixKeywords,
         ),
         ("let x: " + String(repeating: "(A) -> A. init -> ", count: 600) + "A", .functionTypes),
         // `if`s still pending after an inner one's blocks, across a line
@@ -168,24 +168,24 @@ struct NestingScanTests {
         (
             "let x = " + String(repeating: String(repeating: "if ", count: 300) + "a {} else {}\nas T == ", count: 3)
                 + "a",
-            .prefixKeywords
+            .prefixKeywords,
         ),
         (
             "let x = " + String(repeating: String(repeating: "if ", count: 300) + "a {} else {}\nfoo == ", count: 3)
                 + "a",
-            .prefixKeywords
+            .prefixKeywords,
         ),
         (
             "let x = " + String(
                 repeating: String(repeating: "if ", count: 300) + String(repeating: "a {} == ", count: 300)
                     + "a {} else {}\nfoo == ",
-                count: 3
+                count: 3,
             ) + "a",
-            .prefixKeywords
+            .prefixKeywords,
         ),
         (
             "let x = " + String(repeating: String(repeating: "a ? ", count: 300) + "a\nthrows -> ", count: 3) + "a",
-            .conditionalOperators
+            .conditionalOperators,
         ),
         ("let x = " + String(repeating: "`;` ? ", count: 600) + "a", .conditionalOperators),
         ("let x = " + String(repeating: "`:` ? `:` ? ", count: 300) + "a", .conditionalOperators),
@@ -223,7 +223,7 @@ struct NestingScanTests {
 
     @Test(
         "each shape past its limit is found, at the line where it goes past",
-        arguments: excessCases
+        arguments: excessCases,
     )
     func excess(source: String, excess: Excess) {
         #expect(NestingScan.firstExcess(in: source) == excess)
@@ -231,7 +231,7 @@ struct NestingScanTests {
 
     @Test(
         "shapes up to their limits pass",
-        arguments: withinLimitCases
+        arguments: withinLimitCases,
     )
     func withinLimits(source: String) {
         #expect(NestingScan.firstExcess(in: source) == nil)
@@ -256,7 +256,7 @@ struct NestingScanTests {
 
     @Test(
         "square brackets in comments and string literals don't count",
-        arguments: commentAndStringCases
+        arguments: commentAndStringCases,
     )
     func commentsAndStrings(source: String) {
         #expect(NestingScan.firstExcess(in: source) == nil)
@@ -264,7 +264,7 @@ struct NestingScanTests {
 
     @Test(
         "comparisons don't add up past braces, semicolons and assignments",
-        arguments: comparisonCases
+        arguments: comparisonCases,
     )
     func comparisons(source: String) {
         #expect(NestingScan.firstExcess(in: source) == nil)
@@ -279,7 +279,7 @@ struct NestingScanTests {
             "let r = /\"/; let x: " + nested("A<", ">", depth: 513, inner: "B"),
             "let r = /\"/; let x = " + nested("a ? ", " : a", depth: 513),
             "let r = /\"/; let x = " + String(repeating: "try ", count: 513) + "f()",
-        ]
+        ],
     )
     func hiddenByLiterals(source: String) {
         #expect(NestingScan.firstExcess(in: source) != nil)
@@ -303,7 +303,7 @@ struct NestingScanTests {
         // runner the test has reported 149 s, nearly all of it waiting for
         // threads.
         .timeLimit(.minutes(5)),
-        arguments: ["#", "\"", "/*", "\\(", "<", "[]", "\"\\(", "#\"", "\n#if A", "\u{201C}a "]
+        arguments: ["#", "\"", "/*", "\\(", "<", "[]", "\"\\(", "#\"", "\n#if A", "\u{201C}a "],
     )
     func linear(unit: String) {
         let source = String(repeating: unit, count: 250_000 / unit.utf8.count)

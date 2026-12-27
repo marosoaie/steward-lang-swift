@@ -48,7 +48,10 @@ public struct TypeName: Sendable, Hashable, ExpressibleByStringLiteral, CustomSt
 
     /// Hashes the spelling as `==` compares it.
     public func hash(into hasher: inout Hasher) {
-        comparableScalars.forEach { hasher.combine($0.value) }
+        // Hash the normalized scalar stream directly into the caller’s hasher.
+        for scalar in comparableScalars {
+            hasher.combine(scalar.value)
+        }
         // No scalar has this value, so a name's part of a hash ends here.
         hasher.combine(UInt32.max)
     }
@@ -61,9 +64,10 @@ public struct TypeName: Sendable, Hashable, ExpressibleByStringLiteral, CustomSt
     }
 }
 
+// Private helpers must remain with their consumers.
 /// A spelling's scalars as `TypeName` compares them: each run of whitespace
 /// dropped, unless it separates two words, where it's one space.
-private struct ComparableScalars: Sequence, IteratorProtocol {
+private struct ComparableScalars: Sequence, IteratorProtocol { // swiftlint:disable:this one_declaration_per_file
     var scalars: String.UnicodeScalarView.Iterator
     /// The last scalar given, to tell whether a run of whitespace follows a
     /// word.

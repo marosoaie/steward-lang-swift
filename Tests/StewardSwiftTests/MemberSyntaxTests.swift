@@ -21,15 +21,24 @@ struct MemberSyntaxTests {
             """)
         let members = file.memberBlocks.flatMap(\.members)
         #expect(members.map(\.syntax.kind) == [
-            .typeAliasDecl, .variableDecl, .initializerDecl, .functionDecl, .subscriptDecl, .structDecl,
-            .macroExpansionDecl, .deinitializerDecl, .enumCaseDecl, .associatedTypeDecl,
+            .typeAliasDecl,
+            .variableDecl,
+            .initializerDecl,
+            .functionDecl,
+            .subscriptDecl,
+            .structDecl,
+            .macroExpansionDecl,
+            .deinitializerDecl,
+            .enumCaseDecl,
+            .associatedTypeDecl,
         ])
         #expect(members.allSatisfy { file.location(of: $0.syntax).line == $0.lineRange.lowerBound })
     }
 
     @Test("the names one declaration declares share its node, so its id doesn't tell them apart")
     func sharedNode() throws {
-        let members = try Sample.file("""
+        let members = try Sample.file(
+            """
             struct S {
                 var a, b: Int
                 var c = 0
@@ -39,7 +48,8 @@ struct MemberSyntaxTests {
             enum E {
                 case one, two
             }
-            """).memberBlocks.flatMap(\.members)
+            """,
+        ).memberBlocks.flatMap(\.members)
         #expect(members.map(\.name) == ["a", "b", "c", "d", "e", "default", "one", "two"])
         let ids = members.map(\.syntax.id)
         #expect(ids[0] == ids[1] && ids[1] != ids[2] && ids[2] != ids[3])
@@ -81,7 +91,14 @@ struct MemberSyntaxTests {
         }
         #expect(found.map(\.name) == ["url", "a", "b", "load", "fetch", "limit", "idle", "done"])
         #expect(found.map(\.around) == [
-            .structDecl, .structDecl, .structDecl, .extensionDecl, .protocolDecl, .protocolDecl, .enumDecl, .enumDecl,
+            .structDecl,
+            .structDecl,
+            .structDecl,
+            .extensionDecl,
+            .protocolDecl,
+            .protocolDecl,
+            .enumDecl,
+            .enumDecl,
         ])
         #expect(found.allSatisfy { $0.isOwner })
     }

@@ -98,7 +98,7 @@ struct DeclarationIndex: Sendable {
     private static func index(
         _ root: SourceFileSyntax,
         lines: SourceLines,
-        topLevel: Set<SyntaxIdentifier>
+        topLevel: Set<SyntaxIdentifier>,
     ) -> (units: [Unit], owners: [[Int]]) {
         // An imperative loop: the stack of units still open is the state
         // carried from one node to the next.
@@ -112,16 +112,15 @@ struct DeclarationIndex: Sendable {
             }
             if let token = node.as(TokenSyntax.self) {
                 guard let owner = open.last?.index, token.presence == .present else { continue }
-                lines.lineRange(of: token).forEach { line in
-                    if owners[line].last != owner {
-                        owners[line].append(owner)
-                    }
+                // Record each owner just once per line while walking tokens in order.
+                for line in lines.lineRange(of: token) where owners[line].last != owner {
+                    owners[line].append(owner)
                 }
             } else if isUnit(node, topLevel: topLevel) {
                 units.append(Unit(
                     lineRange: commentedLineRange(of: node, in: lines),
                     body: body(of: node, in: lines),
-                    parent: open.last?.index
+                    parent: open.last?.index,
                 ))
                 open.append((units.count - 1, node.endPositionBeforeTrailingTrivia.utf8Offset))
             }

@@ -1,7 +1,7 @@
-@testable import StewardSwift
 import SwiftParser
 import SwiftSyntax
 import Testing
+@testable import StewardSwift
 
 /// Which syntax errors a rule reads a file past: those in `#if` clauses a
 /// compiler parses only at the version their condition names.
@@ -59,7 +59,7 @@ struct VersionClausesTests {
 
     @Test(
         "errors in a clause whose condition, or an earlier clause's, names a compiler version are read past",
-        arguments: readPastSources
+        arguments: readPastSources,
     )
     func readPast(source: String, lines: [Int]) {
         #expect(Self.lines(source) == lines)

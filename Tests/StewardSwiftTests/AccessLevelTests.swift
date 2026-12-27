@@ -14,7 +14,7 @@ struct AccessLevelTests {
             ("class C { open func f() {} }", .open),
             ("@MainActor public static func f() {}", .public),
             ("static public func f() {}", .public),
-        ]
+        ],
     )
     func explicit(source: String, level: AccessLevel.Level) throws {
         #expect(try Sample.function(source).access == AccessLevel(level: level, isExplicit: true))
@@ -43,7 +43,7 @@ struct AccessLevelTests {
             ("func g() { struct L { func f() {} } }", .internal),
             ("#if DEBUG\npublic extension S { func f() {} }\n#endif", .public),
             ("switch x { case 1: func f() {}\ndefault: break }", .private),
-        ]
+        ],
     )
     func implicit(source: String, level: AccessLevel.Level) throws {
         #expect(try Sample.function(named: "f", in: source).access == AccessLevel(level: level, isExplicit: false))
@@ -51,7 +51,7 @@ struct AccessLevelTests {
 
     @Test(
         "a modifier that limits only a setter isn't the declaration's level",
-        arguments: ["private(set) func f() {}", "public private(set) func f() {}"]
+        arguments: ["private(set) func f() {}", "public private(set) func f() {}"],
     )
     func setterModifier(source: String) throws {
         let access = try Sample.function(source).access

@@ -13,7 +13,7 @@ struct TypeDeclarationTests {
             ("actor Loader {}", .actor, "Loader"),
             ("protocol Loader {}", .protocol, "Loader"),
             ("struct `Type` {}", .struct, "Type"),
-        ]
+        ],
     )
     func kinds(source: String, kind: TypeDeclaration.Kind, name: String) throws {
         let types = try Sample.file(source).types
@@ -23,7 +23,8 @@ struct TypeDeclarationTests {
 
     @Test("types are read at any depth, in source order")
     func anyDepth() throws {
-        let types = try Sample.file("""
+        let types = try Sample.file(
+            """
             struct Outer {
                 enum Inner {
                     protocol Deepest {}
@@ -40,7 +41,8 @@ struct TypeDeclarationTests {
             #else
             actor Release {}
             #endif
-            """).types
+            """,
+        ).types
         #expect(types.map(\.name) == ["Outer", "Inner", "Deepest", "InExtension", "Local", "Debug", "Release"])
     }
 
@@ -52,9 +54,11 @@ struct TypeDeclarationTests {
 
     @Test("inherited types are spelled as written, in order")
     func inheritedTypes() throws {
-        let type = try #require(try Sample.file("""
+        let type = try #require(try Sample.file(
+            """
             final class Loader: NSObject, @unchecked Sendable, Codable & Hashable {}
-            """).types.first)
+            """,
+        ).types.first)
         #expect(type.inheritedTypes == ["NSObject", "@unchecked Sendable", "Codable & Hashable"])
     }
 
@@ -66,7 +70,7 @@ struct TypeDeclarationTests {
             ("private enum S {}", AccessLevel(level: .private, isExplicit: true)),
             ("func f() { struct S {} }", AccessLevel(level: .private, isExplicit: false)),
             ("public extension Outer { struct S {} }", AccessLevel(level: .public, isExplicit: false)),
-        ]
+        ],
     )
     func access(source: String, access: AccessLevel) throws {
         let type = try #require(try Sample.file(source).types.first { $0.name == "S" })
@@ -75,7 +79,8 @@ struct TypeDeclarationTests {
 
     @Test("attributes, location and lines are read as for functions")
     func attributesLocationLines() throws {
-        let type = try #require(try Sample.file("""
+        let type = try #require(try Sample.file(
+            """
             import Foundation
 
             /// A loader.
@@ -85,7 +90,8 @@ struct TypeDeclarationTests {
                 Loader {
                 func load() {}
             }
-            """).types.first)
+            """,
+        ).types.first)
         #expect(type.attributes.map(\.name) == ["MainActor", "available"])
         #expect(type.location == Location(path: Sample.path, line: 7))
         #expect(type.lineRange == 4...9)

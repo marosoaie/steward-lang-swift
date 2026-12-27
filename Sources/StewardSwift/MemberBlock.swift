@@ -78,8 +78,9 @@ extension MemberBlock {
     /// The block of a type or an extension declaration, or nil for any
     /// other node.
     init?(_ block: MemberBlockSyntax, path: String, lines: SourceLines, caps: AccessCaps) {
-        guard let parent = block.parent?.as(DeclSyntax.self),
-              let group = parent.asProtocol((any DeclGroupSyntax).self)
+        guard
+            let parent = block.parent?.as(DeclSyntax.self),
+            let group = parent.asProtocol((any DeclGroupSyntax).self)
         else { return nil }
         if let type = TypeDeclaration(parent, path: path, lines: lines, caps: caps) {
             owner = .type(type.kind, name: type.name)
@@ -94,7 +95,7 @@ extension MemberBlock {
                     owner: block,
                     path: path,
                     lines: lines,
-                    caps: caps
+                    caps: caps,
                 )
             }
         } else {

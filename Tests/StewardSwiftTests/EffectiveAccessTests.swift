@@ -1,5 +1,5 @@
-@testable import StewardSwift
 import Testing
+@testable import StewardSwift
 
 @Suite("Effective access")
 struct EffectiveAccessTests {
@@ -21,15 +21,27 @@ struct EffectiveAccessTests {
             }
             """)
         #expect(file.types.map { "\($0.name) \($0.effectiveAccess)" } == [
-            "Loader internal", "Inner internal", "Shown public", "Hidden internal",
+            "Loader internal",
+            "Inner internal",
+            "Shown public",
+            "Hidden internal",
         ])
         #expect(file.functions.map { "\($0.name) \($0.effectiveAccess)" } == [
-            "load internal", "run internal", "shown public", "hidden internal",
+            "load internal",
+            "run internal",
+            "shown public",
+            "hidden internal",
         ])
         let members = file.memberBlocks.flatMap(\.members)
         #expect(members.map { "\($0.name) \($0.access.level) \($0.effectiveAccess)" } == [
-            "a public internal", "b public internal", "load public internal", "Inner public internal",
-            "run public internal", "shown public public", "Hidden internal internal", "hidden public internal",
+            "a public internal",
+            "b public internal",
+            "load public internal",
+            "Inner public internal",
+            "run public internal",
+            "shown public public",
+            "Hidden internal internal",
+            "hidden public internal",
         ])
     }
 
@@ -50,7 +62,10 @@ struct EffectiveAccessTests {
             }
             """)
         #expect(file.functions.map { "\($0.name) \($0.effectiveAccess)" } == [
-            "f public", "g open", "h public", "k package",
+            "f public",
+            "g open",
+            "h public",
+            "k package",
         ])
     }
 
@@ -75,15 +90,27 @@ struct EffectiveAccessTests {
             }
             """)
         #expect(file.types.map { "\($0.name) \($0.effectiveAccess)" } == [
-            "Namespace public", "Base open", "Outer public", "Inner open", "OpenOuter open", "Sealed public",
-            "Kit package", "Hidden package",
+            "Namespace public",
+            "Base open",
+            "Outer public",
+            "Inner open",
+            "OpenOuter open",
+            "Sealed public",
+            "Kit package",
+            "Hidden package",
         ])
         #expect(file.functions.map { "\($0.name) \($0.effectiveAccess)" } == [
-            "f open", "g open", "h public", "k public",
+            "f open",
+            "g open",
+            "h public",
+            "k public",
         ])
         let nested = file.memberBlocks.flatMap(\.members).filter { $0.kind == .type }
         #expect(nested.map { "\($0.name) \($0.effectiveAccess)" } == [
-            "Base open", "Inner open", "Sealed public", "Hidden package",
+            "Base open",
+            "Inner open",
+            "Sealed public",
+            "Hidden package",
         ])
     }
 
@@ -114,8 +141,14 @@ struct EffectiveAccessTests {
             """)
         let members = file.memberBlocks.flatMap(\.members)
         #expect(members.map { "\($0.name) \($0.access.level) \($0.effectiveAccess)" } == [
-            "Fetching public internal", "fetch public internal", "limit public internal", "show public public",
-            "hide fileprivate private", "idle internal private", "done internal private", "one public public",
+            "Fetching public internal",
+            "fetch public internal",
+            "limit public internal",
+            "show public public",
+            "hide fileprivate private",
+            "idle internal private",
+            "done internal private",
+            "one public public",
             "deinit internal private",
         ])
     }
@@ -139,7 +172,10 @@ struct EffectiveAccessTests {
             """)
         let extensions = file.memberBlocks.filter { if case .extension = $0.owner { true } else { false } }
         #expect(extensions.flatMap(\.members).map { "\($0.name) \($0.effectiveAccess)" } == [
-            "f public", "Nested public", "x public", "p fileprivate",
+            "f public",
+            "Nested public",
+            "x public",
+            "p fileprivate",
         ])
         #expect(file.types.map { "\($0.name) \($0.effectiveAccess)" } == ["Hidden internal", "Nested public"])
         #expect(file.functions.map { "\($0.name) \($0.effectiveAccess)" } == ["f public", "g public", "p fileprivate"])
@@ -170,24 +206,34 @@ struct EffectiveAccessTests {
             }
             """)
         #expect(file.types.map { "\($0.name) \($0.access.level) \($0.effectiveAccess)" } == [
-            "InCase private private", "Local public private", "InClosure private private",
+            "InCase private private",
+            "Local public private",
+            "InClosure private private",
             "InAccessor private private",
         ])
         #expect(file.functions.map { "\($0.name) \($0.effectiveAccess)" } == [
-            "inCase private", "outer public", "inner private", "nested private",
+            "inCase private",
+            "outer public",
+            "inner private",
+            "nested private",
         ])
     }
 
     @Test("a top-level member's effective level is its own")
     func topLevel() throws {
-        let members = try Sample.file("""
+        let members = try Sample.file(
+            """
             public let version = "1.0"
             let hidden = 0
             private typealias Alias = Int
             open class Base {}
-            """).topLevelMembers
+            """,
+        ).topLevelMembers
         #expect(members.map { "\($0.name) \($0.effectiveAccess)" } == [
-            "version public", "hidden internal", "Alias private", "Base open",
+            "version public",
+            "hidden internal",
+            "Alias private",
+            "Base open",
         ])
         #expect(members.allSatisfy { $0.effectiveAccess == $0.access.level })
     }

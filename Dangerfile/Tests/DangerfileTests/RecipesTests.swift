@@ -1,6 +1,6 @@
-@testable import Dangerfile
 import StewardTesting
 import Testing
+@testable import Dangerfile
 
 /// Each of AGENTS.md's conventions as a rule, on a pull request that
 /// creates a file breaking it and a file keeping it.
@@ -25,10 +25,14 @@ struct RecipesTests {
 
             """
         #expect(try await Self.findings(Checks.valueTypes, "Sources/App/Cache.swift", source) == [
-            .warning("`Cache` isn't a value type, and its doc comment doesn't say why.",
-                     at: Location(path: "Sources/App/Cache.swift", line: 1)),
-            .warning("`Loader` isn't a value type, and its doc comment doesn't say why.",
-                     at: Location(path: "Sources/App/Cache.swift", line: 6)),
+            .warning(
+                "`Cache` isn't a value type, and its doc comment doesn't say why.",
+                at: Location(path: "Sources/App/Cache.swift", line: 1),
+            ),
+            .warning(
+                "`Loader` isn't a value type, and its doc comment doesn't say why.",
+                at: Location(path: "Sources/App/Cache.swift", line: 6),
+            ),
         ])
         #expect(try await Self.findings(Checks.valueTypes, "Tests/AppTests/Cache.swift", source).isEmpty)
     }
@@ -50,8 +54,10 @@ struct RecipesTests {
 
             """
         #expect(try await Self.findings(Checks.documentedPublicAPI, "Sources/App/API.swift", source) == [
-            .warning("Public `Undocumented` has no doc comment.",
-                     at: Location(path: "Sources/App/API.swift", line: 11)),
+            .warning(
+                "Public `Undocumented` has no doc comment.",
+                at: Location(path: "Sources/App/API.swift", line: 11),
+            ),
             .warning("Public `undocumented` has no doc comment.", at: Location(path: "Sources/App/API.swift", line: 6)),
         ])
     }
@@ -79,8 +85,10 @@ struct RecipesTests {
 
             """
         #expect(try await Self.findings(Checks.publicInitializers, "Sources/App/Models.swift", source) == [
-            .warning("Public struct `Bare` has no public initializer.",
-                     at: Location(path: "Sources/App/Models.swift", line: 1)),
+            .warning(
+                "Public struct `Bare` has no public initializer.",
+                at: Location(path: "Sources/App/Models.swift", line: 1),
+            ),
         ])
     }
 
@@ -104,7 +112,7 @@ struct RecipesTests {
                  }
 
                 """,
-            files: [path: head]
+            files: [path: head],
         )
         #expect(base != head)
         #expect(try await Checks.publicInitializers.evaluate(context) == [
@@ -125,8 +133,10 @@ struct RecipesTests {
 
             """
         #expect(try await Self.findings(Checks.publicInitializers, "Sources/App/Platform.swift", source) == [
-            .warning("Public struct `Platform` has no public initializer.",
-                     at: Location(path: "Sources/App/Platform.swift", line: 6)),
+            .warning(
+                "Public struct `Platform` has no public initializer.",
+                at: Location(path: "Sources/App/Platform.swift", line: 6),
+            ),
         ])
     }
 
@@ -148,10 +158,14 @@ struct RecipesTests {
 
             """
         #expect(try await Self.findings(Checks.publicInitializers, "Sources/App/Nested.swift", source) == [
-            .warning("Public struct `Other` has no public initializer.",
-                     at: Location(path: "Sources/App/Nested.swift", line: 10)),
-            .warning("Public struct `Inner` has no public initializer.",
-                     at: Location(path: "Sources/App/Nested.swift", line: 11)),
+            .warning(
+                "Public struct `Other` has no public initializer.",
+                at: Location(path: "Sources/App/Nested.swift", line: 10),
+            ),
+            .warning(
+                "Public struct `Inner` has no public initializer.",
+                at: Location(path: "Sources/App/Nested.swift", line: 11),
+            ),
         ])
     }
 
@@ -184,12 +198,18 @@ struct RecipesTests {
 
             """
         #expect(try await Self.findings(Checks.sentenceTestNames, "Tests/AppTests/AppTests.swift", source) == [
-            .warning("Test `bare` needs a sentence for a name.",
-                     at: Location(path: "Tests/AppTests/AppTests.swift", line: 4)),
-            .warning("Test `word` needs a sentence for a name.",
-                     at: Location(path: "Tests/AppTests/AppTests.swift", line: 7)),
-            .warning("Test `traitOnly` needs a sentence for a name.",
-                     at: Location(path: "Tests/AppTests/AppTests.swift", line: 22)),
+            .warning(
+                "Test `bare` needs a sentence for a name.",
+                at: Location(path: "Tests/AppTests/AppTests.swift", line: 4),
+            ),
+            .warning(
+                "Test `word` needs a sentence for a name.",
+                at: Location(path: "Tests/AppTests/AppTests.swift", line: 7),
+            ),
+            .warning(
+                "Test `traitOnly` needs a sentence for a name.",
+                at: Location(path: "Tests/AppTests/AppTests.swift", line: 22),
+            ),
         ])
     }
 

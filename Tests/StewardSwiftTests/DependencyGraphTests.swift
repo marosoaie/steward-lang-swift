@@ -22,7 +22,7 @@ struct DependencyGraphTests {
         #expect(findings == [
             .failure(
                 "`load` returns `LoadResult`, so it should be `async`.",
-                at: Location(path: LoaderSample.path, line: 3)
+                at: Location(path: LoaderSample.path, line: 3),
             ),
         ])
     }
@@ -40,15 +40,16 @@ struct DependencyGraphTests {
                 .map { function in
                     Finding.failure(
                         "\(Markdown.codeSpan(function.name.text)) returns `LoadResult`, so it should be `async`.",
-                        at: Location(path: path, line: function.startLocation(converter: converter).line)
+                        at: Location(path: path, line: function.startLocation(converter: converter).line),
                     )
                 }
         }
     }
 }
 
+// Private helpers must remain with their consumers.
 /// A file that a pull request creates, and the pull request's diff.
-private enum LoaderSample {
+private enum LoaderSample { // swiftlint:disable:this one_declaration_per_file
     static let path = "Sources/App/Loader.swift"
 
     static let source = """

@@ -45,13 +45,17 @@ struct SwiftSourceEndToEndTests {
         #expect(run.status == 1, "\(run.error)")
         // The loader that didn't change isn't reported; the members a new
         // private one misplaces are, under changedTypes.
-        #expect(run.output.contains("`load` returns `LoadResult`, so it's `async`.<br>`Sources/Loader.swift:8`"),
-                "\(run.output)")
+        #expect(
+            run.output.contains("`load` returns `LoadResult`, so it's `async`.<br>`Sources/Loader.swift:8`"),
+            "\(run.output)",
+        )
         #expect(!run.output.contains("`old`"), "\(run.output)")
         #expect(run.output.contains("`keep` follows a private member.<br>`Sources/Loader.swift:6`"), "\(run.output)")
         #expect(run.output.contains("`load` follows a private member.<br>`Sources/Loader.swift:8`"), "\(run.output)")
-        #expect(run.output.contains("Rule “Async loaders” skipped `Sources/Broken.swift`, with syntax errors."),
-                "\(run.output)")
+        #expect(
+            run.output.contains("Rule “Async loaders” skipped `Sources/Broken.swift`, with syntax errors."),
+            "\(run.output)",
+        )
         #expect(run.error.contains("""
             Async loaders: checking Sources/Broken.swift
             Async loaders: skipped Sources/Broken.swift, with syntax errors
@@ -87,7 +91,10 @@ struct SwiftSourceEndToEndTests {
         // No backtrace: the crash's report is the runtime's one line.
         let environment = Subprocess.environment(adding: ["SWIFT_BACKTRACE": "enable=no"])
         return try Subprocess.run(
-            try Self.executable("SwiftRulesFixture"), ["--base", "main"], environment: environment, in: repository.url
+            try Self.executable("SwiftRulesFixture"),
+            ["--base", "main"],
+            environment: environment,
+            in: repository.url,
         )
     }
 
@@ -109,5 +116,6 @@ struct SwiftSourceEndToEndTests {
     }
 }
 
+// Private helpers must remain with their consumers.
 /// A class of the tests' own, whose bundle is the tests'.
-private final class BundleMarker {}
+private final class BundleMarker {} // swiftlint:disable:this one_declaration_per_file

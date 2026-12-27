@@ -1,7 +1,7 @@
-@testable import ReadmeDangerfile
 import StewardSwift
 import StewardTesting
 import Testing
+@testable import ReadmeDangerfile
 
 /// The README's "Testing a rule", as a Dangerfile's own test target has it:
 /// there the import is `@testable import Dangerfile`.
@@ -24,11 +24,13 @@ struct RuleTestExample {
                 """,
             files: [
                 "Sources/Feed/FeedLoader.swift": "struct FeedLoader {\n    func load() -> LoadResult { .empty }\n}\n",
-            ]
+            ],
         )
         #expect(try await Checks.asyncLoaders.evaluate(context) == [
-            .failure("`load` returns `LoadResult`, so it's `async`.",
-                     at: Location(path: "Sources/Feed/FeedLoader.swift", line: 2)),
+            .failure(
+                "`load` returns `LoadResult`, so it's `async`.",
+                at: Location(path: "Sources/Feed/FeedLoader.swift", line: 2),
+            ),
         ])
     }
     // README: end

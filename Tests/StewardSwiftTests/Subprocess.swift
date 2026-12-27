@@ -14,7 +14,7 @@ struct Subprocess {
         _ executable: URL,
         _ arguments: [String],
         environment: [String: String],
-        in directory: URL
+        in directory: URL,
     ) throws -> Subprocess {
         let process = Process()
         process.executableURL = executable
@@ -47,7 +47,7 @@ struct Subprocess {
             status: process.terminationStatus,
             reason: process.terminationReason,
             output: texts[0],
-            error: texts[1]
+            error: texts[1],
         )
     }
 
@@ -59,13 +59,5 @@ struct Subprocess {
             .filter { !$0.key.hasPrefix("GITHUB_") && !$0.key.hasPrefix("GIT_") }
             .merging(["GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"]) { $1 }
             .merging(variables) { $1 }
-    }
-}
-
-struct SubprocessError: Error, CustomStringConvertible {
-    var description: String
-
-    init(_ description: String) {
-        self.description = description
     }
 }

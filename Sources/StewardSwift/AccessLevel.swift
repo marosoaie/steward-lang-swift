@@ -108,10 +108,11 @@ extension DeclModifierSyntax {
 extension AccessLevel.Level {
     /// The level a modifier in `modifiers` writes out, if one does.
     init?(writtenIn modifiers: DeclModifierListSyntax) {
-        guard let level = modifiers.lazy
-            .filter({ $0.detail == nil })
-            .compactMap({ AccessLevel.Level(keyword: $0.name.tokenKind) })
-            .first
+        guard
+            let level = modifiers.lazy
+                .filter({ $0.detail == nil })
+                .compactMap({ AccessLevel.Level(keyword: $0.name.tokenKind) })
+                .first
         else { return nil }
         self = level
     }
@@ -145,8 +146,9 @@ extension AccessLevel.Level {
         }
         if let owner = block.parent?.as(ProtocolDeclSyntax.self) {
             self = Swift.max(.fileprivate, AccessLevel(of: owner, modifiers: owner.modifiers).level)
-        } else if let owner = block.parent?.as(ExtensionDeclSyntax.self),
-                  let written = AccessLevel.Level(writtenIn: owner.modifiers) {
+        } else if
+            let owner = block.parent?.as(ExtensionDeclSyntax.self),
+            let written = AccessLevel.Level(writtenIn: owner.modifiers) {
             self = Swift.max(.fileprivate, written)
         } else {
             self = .internal

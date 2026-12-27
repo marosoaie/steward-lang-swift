@@ -1,8 +1,8 @@
 import Foundation
-@testable import StewardSwift
 import StewardTesting
 import Synchronization
 import Testing
+@testable import StewardSwift
 
 extension SwiftSourceRuleTests {
     @Test("a comment after a /…/ literal that runs onto later lines is a failure whatever the skip kind")
@@ -12,15 +12,17 @@ extension SwiftSourceRuleTests {
         let rule = Rule.swiftSource("Functions", reportingSkipsAs: .message, Self.everyFunction)
         let refusal = SwiftFile.Refusal.regexFollowedAcrossLines(line: 1)
         #expect(try await rule.evaluate(context) == [
-            .failure("Rule “Functions” couldn't read `Sources/Never.swift`. \(refusal)",
-                     at: Location(path: "Sources/Never.swift")),
+            .failure(
+                "Rule “Functions” couldn't read `Sources/Never.swift`. \(refusal)",
+                at: Location(path: "Sources/Never.swift"),
+            ),
             .message("a", at: Location(path: "Sources/Z.swift", line: 1)),
         ])
     }
 
     @Test(
         "a version block a compiler could end elsewhere, through a /…/ the parser doesn't read, isn't read past",
-        arguments: [Finding.Kind.warning, .failure]
+        arguments: [Finding.Kind.warning, .failure],
     )
     func regexOpenerInVersionBlock(kind: Finding.Kind) async throws {
         let source = "#if compiler(>=6.0)\nfunc f() -> Regex<Substring> {\n  return/\"\"\"/\n}\n#endif\n"
@@ -29,14 +31,16 @@ extension SwiftSourceRuleTests {
         let rule = Rule.swiftSource("Functions", reportingSkipsAs: kind, Self.everyFunction)
         let refusal = SwiftFile.Refusal.regexFollowedAcrossLines(line: 3)
         #expect(try await rule.evaluate(context) == [
-            .failure("Rule “Functions” couldn't read `Sources/Never.swift`. \(refusal)",
-                     at: Location(path: "Sources/Never.swift")),
+            .failure(
+                "Rule “Functions” couldn't read `Sources/Never.swift`. \(refusal)",
+                at: Location(path: "Sources/Never.swift"),
+            ),
         ])
     }
 
     @Test(
         "a version block with a directive after a / the parser reads as an operator isn't read past",
-        arguments: [Finding.Kind.warning, .failure]
+        arguments: [Finding.Kind.warning, .failure],
     )
     func regexDirectiveInVersionBlock(kind: Finding.Kind) async throws {
         let source = "#if compiler(>=6.0)\nfunc f() -> Any {\n  return/#if x/\n}\n#endif\npublic class Loose {}\n"
@@ -47,8 +51,10 @@ extension SwiftSourceRuleTests {
         #if canImport(SwiftSyntax603)
         let refusal = SwiftFile.Refusal.regexFollowedAcrossLines(line: 3)
         #expect(found == [
-            .failure("Rule “Functions” couldn't read `Sources/Never.swift`. \(refusal)",
-                     at: Location(path: "Sources/Never.swift")),
+            .failure(
+                "Rule “Functions” couldn't read `Sources/Never.swift`. \(refusal)",
+                at: Location(path: "Sources/Never.swift"),
+            ),
         ])
         #else
         // swift-syntax 602 doesn't read past such a block: the file is
@@ -61,26 +67,26 @@ extension SwiftSourceRuleTests {
     /// Version blocks whose directives the parser read past, in text it ran
     /// on.
     static let foreignDirectiveSources: [String] = [
-            "#if compiler(>=6.0)\nfunc f() { _ = try!/\"\\(\"/ }\n#endif\npublic class Loose {}\n"
-                + "#if compiler(>=6.0)\n#endif\n",
-            "#if compiler(>=99)\nr = \"\\(\"\n#endif\npublic class Loose {}\n#if compiler(>=99)\n#endif\n",
-            // Directives after code, a comment or a form feed on their lines.
-            "#if compiler(>=99)\nr = \"\\(\"\nx #endif\npublic class Loose {}\n/* */ #if compiler(>=99)\n#endif\n",
-            "#if compiler(>=99)\nr = \"\\(\"\n/* */ #endif\npublic class Loose {}\n/* */ #if compiler(>=99)\n"
-                + "#endif\n",
-            "#if compiler(>=99)\nr = \"\\(\"\n\u{0C}#endif\npublic class Loose {}\n\u{0C}#if compiler(>=99)\n"
-                + "#endif\n",
-            // A directive's name in a comment or a string, which the parser
-            // may be out of step on, counts too.
-            "#if compiler(>=99)\nfunc f() {\n    let x = ~~~ new syntax 1 2\n    /* As in:\n    #if DEBUG\n"
-                + "    #endif\n    */\n}\n#endif\nclass Kept {}\n",
-            "#if compiler(>=99)\nfunc f() -> String {\n    let x = ~~~ new syntax 1 2\n    return \"\"\"\n"
-                + "    #if os(Linux)\n    #endif\n    \"\"\"\n}\n#endif\nclass Kept {}\n",
+        "#if compiler(>=6.0)\nfunc f() { _ = try!/\"\\(\"/ }\n#endif\npublic class Loose {}\n"
+            + "#if compiler(>=6.0)\n#endif\n",
+        "#if compiler(>=99)\nr = \"\\(\"\n#endif\npublic class Loose {}\n#if compiler(>=99)\n#endif\n",
+        // Directives after code, a comment or a form feed on their lines.
+        "#if compiler(>=99)\nr = \"\\(\"\nx #endif\npublic class Loose {}\n/* */ #if compiler(>=99)\n#endif\n",
+        "#if compiler(>=99)\nr = \"\\(\"\n/* */ #endif\npublic class Loose {}\n/* */ #if compiler(>=99)\n"
+            + "#endif\n",
+        "#if compiler(>=99)\nr = \"\\(\"\n\u{0C}#endif\npublic class Loose {}\n\u{0C}#if compiler(>=99)\n"
+            + "#endif\n",
+        // A directive's name in a comment or a string, which the parser
+        // may be out of step on, counts too.
+        "#if compiler(>=99)\nfunc f() {\n    let x = ~~~ new syntax 1 2\n    /* As in:\n    #if DEBUG\n"
+            + "    #endif\n    */\n}\n#endif\nclass Kept {}\n",
+        "#if compiler(>=99)\nfunc f() -> String {\n    let x = ~~~ new syntax 1 2\n    return \"\"\"\n"
+            + "    #if os(Linux)\n    #endif\n    \"\"\"\n}\n#endif\nclass Kept {}\n",
     ]
 
     @Test(
         "a version block with a directive the parser doesn't read as one, anywhere in it, is skipped with its file",
-        arguments: foreignDirectiveSources
+        arguments: foreignDirectiveSources,
     )
     func foreignDirectiveInVersionBlock(source: String) async throws {
         let context = try Self.created(["Sources/Never.swift": source])
@@ -124,7 +130,7 @@ extension SwiftSourceRuleTests {
 
     @Test(
         "a version block with a literal the parser couldn't read, or a lexeme the lexer couldn't, is skipped",
-        arguments: brokenLiteralSources
+        arguments: brokenLiteralSources,
     )
     func brokenLiteralInVersionBlock(source: String) async throws {
         let context = try Self.created(["Sources/Never.swift": source])
@@ -144,7 +150,7 @@ extension SwiftSourceRuleTests {
 
     @Test(
         "a version block with errors beside, or holding, a raw string's interpolation is read past",
-        arguments: rawInterpolationSources
+        arguments: rawInterpolationSources,
     )
     func rawInterpolationNearVersionBlock(source: String) async throws {
         let context = try Self.created(["Sources/A.swift": source])
@@ -171,7 +177,7 @@ extension SwiftSourceRuleTests {
 
     @Test(
         "a version block whose comments or strings hold `/*`, `\"\"\"` or a directive isn't refused",
-        arguments: commentSources
+        arguments: commentSources,
     )
     func commentsInVersionBlock(source: String) throws {
         let file = try SwiftFile(source: source, path: "A.swift")
@@ -189,8 +195,10 @@ extension SwiftSourceRuleTests {
         let rule = Rule.swiftSource("Functions", reportingSkipsAs: .warning, Self.everyFunction)
         let refusal = SwiftFile.Refusal.regexFollowedAcrossLines(line: 2)
         #expect(try await rule.evaluate(context) == [
-            .failure("Rule “Functions” couldn't read `Sources/Never.swift`. \(refusal)",
-                     at: Location(path: "Sources/Never.swift")),
+            .failure(
+                "Rule “Functions” couldn't read `Sources/Never.swift`. \(refusal)",
+                at: Location(path: "Sources/Never.swift"),
+            ),
         ])
     }
 }

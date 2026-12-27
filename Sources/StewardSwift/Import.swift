@@ -48,7 +48,7 @@ public struct Import: Sendable, Hashable {
         attributes: [Attribute],
         access: AccessLevel.Level?,
         isConditional: Bool,
-        location: Location
+        location: Location,
     ) {
         self.module = module
         self.path = path
@@ -69,7 +69,7 @@ extension Import {
             attributes: Attribute.all(in: declaration.attributes, path: path, lines: lines),
             access: AccessLevel.Level(writtenIn: declaration.modifiers),
             isConditional: declaration.ancestors.contains { $0.is(IfConfigClauseSyntax.self) },
-            location: Location(path: path, line: lines.line(of: declaration.importKeyword))
+            location: Location(path: path, line: lines.line(of: declaration.importKeyword)),
         )
     }
 }

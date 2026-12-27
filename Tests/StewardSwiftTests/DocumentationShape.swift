@@ -53,7 +53,7 @@ struct DocumentationShape: Sendable, CustomTestStringConvertible {
         Self(source: "///\n/// A\n///   B\npublic func NAME() {}", text: "A\n  B"),
         Self(
             source: "/// first\n///\n/// after a blank line\npublic func NAME() {}",
-            text: "first\n\nafter a blank line"
+            text: "first\n\nafter a blank line",
         ),
         Self(source: "/// A\n/// \npublic func NAME() {}", text: "A"),
         Self(source: "/// A   \npublic func NAME() {}", text: "A   "),
@@ -102,7 +102,7 @@ struct DocumentationShape: Sendable, CustomTestStringConvertible {
                     public func NAME() {}
                 }
                 """,
-            text: "A\n\nB"
+            text: "A\n\nB",
         ),
     ]
 }

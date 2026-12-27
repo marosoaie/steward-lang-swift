@@ -26,18 +26,12 @@ guard (try? root.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == tru
 let largest = max(0, arguments.count > 2 ? Int(arguments[2]) ?? 10 : 10)
 let runs = max(1, arguments.count > 3 ? Int(arguments[3]) ?? 5 : 5)
 
-struct Source {
-    var path: String
-    var text: String
-    var bytes: Int { text.utf8.count }
-}
-
 let sources = (FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? [])
     .filter { $0.pathExtension == "swift" }
     .map { url in
         Source(
             path: String(url.standardizedFileURL.path.dropFirst(root.path.count + 1)),
-            text: String(decoding: (try? Data(contentsOf: url)) ?? Data(), as: UTF8.self)
+            text: String(decoding: (try? Data(contentsOf: url)) ?? Data(), as: UTF8.self),
         )
     }
     .sorted { $0.bytes > $1.bytes }
@@ -80,17 +74,20 @@ sources.prefix(largest).forEach { source in
         _ = SourceFileSyntax.parse(from: &parser)
     }
     let read = median { _ = try? SwiftFile(source: source.text, path: source.path) }
-    print("| `\(source.path)` | \(source.bytes / 1_000) | \(milliseconds(parse)) | \(milliseconds(read)) "
-        + "| \(megabytesPerSecond(bytes: source.bytes, read)) |")
+    print(
+        "| `\(source.path)` | \(source.bytes / 1_000) | \(milliseconds(parse)) | \(milliseconds(read)) "
+            + "| \(megabytesPerSecond(bytes: source.bytes, read)) |",
+    )
 }
 
 let totalBytes = sources.map(\.bytes).reduce(0, +)
-var refused = 0
-let whole = clock.measure {
-    sources.forEach { source in
-        if (try? SwiftFile(source: source.text, path: source.path)) == nil { refused += 1 }
-    }
+let start = clock.now
+let refused = sources.count { source in
+    (try? SwiftFile(source: source.text, path: source.path)) == nil
 }
+let whole = start.duration(to: clock.now)
 print("")
-print("All \(sources.count) files, \(totalBytes / 1_000) KB: \(milliseconds(whole)) ms once each, "
-    + "\(megabytesPerSecond(bytes: totalBytes, whole)) MB/s, \(refused) refused.")
+print(
+    "All \(sources.count) files, \(totalBytes / 1_000) KB: \(milliseconds(whole)) ms once each, "
+        + "\(megabytesPerSecond(bytes: totalBytes, whole)) MB/s, \(refused) refused.",
+)
