@@ -102,7 +102,7 @@ STEWARD_SWIFT_SKIP_NETWORK_TESTS=1 swift test   # offline subset
 STEWARD_SWIFT_ORACLE=1 swift test --filter SymbolGraphOracle   # builds the corpus
 swift run -c release StewardSwiftBenchmark <directory>          # docs/performance.md
 xcodebuild test -scheme steward-lang-swift-Package -destination platform=macOS
-scripts/style                      # must print nothing
+scripts/style                      # formatting and strict lint must pass
 swift test --package-path Dangerfile                # this repository's own PR checks' rules
 swift run --package-path Dangerfile Dangerfile --base origin/main   # a dry run of them
 ```
