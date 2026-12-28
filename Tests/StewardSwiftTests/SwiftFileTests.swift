@@ -4,6 +4,13 @@ import Testing
 
 @Suite("Swift files")
 struct SwiftFileTests {
+    @Test("an @abi signature does not declare a second function")
+    func abiSignature() throws {
+        let file = try Sample.file("@abi(func old()) public func new() {}")
+        #expect(file.functions.map(\.name) == ["new"])
+        #expect(Invariants.writtenFunctionKeywords(in: file) == 1)
+    }
+
     @Test("functions are every func declaration at any depth, in source order")
     func functionsAtAnyDepth() throws {
         let functions = try Sample.functions(in: """

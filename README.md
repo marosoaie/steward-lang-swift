@@ -151,6 +151,8 @@ jobs:
 `types`, `memberBlocks` and `functions`, each at any depth (nested in
 types, local to functions), and its `topLevelMembers`, all in every
 branch of an `#if`. Each value has a `location` for a finding's `at:`.
+For `@abi(func old()) public func new() {}`, only `new` appears in
+`functions`. A change to the `@abi` signature belongs to that declaration.
 Functions, types, member blocks and members also have their `lineRange`,
 and the file, functions, types, member blocks and members their
 swift-syntax node, `syntax`, for what the model doesn't hold:

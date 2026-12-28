@@ -123,6 +123,7 @@ enum Invariants {
     static func writtenFunctionKeywords(in file: SwiftFile) -> Int {
         file.syntax.tokens(viewMode: .sourceAccurate)
             .filter { $0.tokenKind == .keyword(.func) && $0.parent?.is(FunctionDeclSyntax.self) == true }
+            .filter { $0.parent?.parent?.is(ABIAttributeArgumentsSyntax.self) != true }
             .count
     }
 
