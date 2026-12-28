@@ -5,6 +5,30 @@ import Testing
 /// The units scopes judge findings by, and the lookups over them.
 @Suite("The scopes' units", .timeLimit(.minutes(10)))
 struct DeclarationIndexTests {
+    @Test("an @abi signature on a method belongs to the method inside its type")
+    func abiSignatureOnMethod() throws {
+        let file = try Sample.file("""
+            struct S {
+                @abi(func old())
+                func current() {}
+            }
+            """)
+        let index = DeclarationIndex(file: file)
+        #expect(index.units.map(\.parent) == [nil, 0])
+        #expect(index.innermost(containing: 2) == 1)
+    }
+
+    @Test("the function owns the @abi signature's line")
+    func abiSignature() throws {
+        let file = try Sample.file("""
+            @abi(func old())
+            public func new() {}
+            """)
+        let index = DeclarationIndex(file: file)
+        #expect(index.units.map(\.lineRange) == [1...2])
+        #expect(index.innermost(containing: 1) == 0)
+    }
+
     @Test("the units are the model's declarations and the top-level items, each with its parent and braces")
     func units() throws {
         let file = try Sample.file("""

@@ -50,7 +50,8 @@ public struct SwiftFile: Sendable {
 
     /// Every `func` declaration, in source order, at any depth: in types,
     /// extensions and protocols, inside other functions and closures, and
-    /// in each branch of an `#if`.
+    /// in each branch of an `#if`. A signature inside `@abi` does not declare
+    /// a separate function.
     public var functions: [FunctionDeclaration]
 
     /// The file's syntax tree. It follows swift-syntax's version, not this
@@ -158,7 +159,7 @@ public struct SwiftFile: Sendable {
                 return Member.all(in: (declaration, isConditional), owner: nil, path: path, lines: lines, caps: caps)
             } ?? []
         }
-        functions = nodes.compactMap { $0.as(FunctionDeclSyntax.self) }
+        functions = nodes.compactMap(\.declaredFunction)
             .map { FunctionDeclaration($0, path: path, lines: lines, caps: caps) }
         syntax = tree
     }

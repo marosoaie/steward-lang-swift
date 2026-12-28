@@ -308,7 +308,7 @@ struct EffectiveAccessTests {
                 .compactMap { TypeDeclaration($0, path: file.path, lines: lines, caps: caps) }
             let blocks = nodes.compactMap { $0.as(MemberBlockSyntax.self) }
                 .compactMap { MemberBlock($0, path: file.path, lines: lines, caps: caps) }
-            let functions = nodes.compactMap { $0.as(FunctionDeclSyntax.self) }
+            let functions = nodes.compactMap(\.declaredFunction)
                 .map { FunctionDeclaration($0, path: file.path, lines: lines, caps: caps) }
             return types.count + blocks.count + functions.count
         }

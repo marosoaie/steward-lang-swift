@@ -6,6 +6,20 @@ import Testing
 /// writes from a base and a head.
 @Suite("Scopes")
 struct SwiftSourceScopeTests {
+    @Test("changing only an @abi signature keeps the annotated method's finding")
+    func abiSignatureChange() async throws {
+        let base = """
+            struct S {
+                @abi(func old())
+                func current() {}
+                func sibling() {}
+            }
+
+            """
+        let head = base.replacing("func old()", with: "func previous()")
+        #expect(try await Self.kept(.changedDeclarations, from: base, to: head) == ["current"])
+    }
+
     @Test("a finding in a function whose body changed is kept, and one in a function left alone isn't")
     func body() async throws {
         let base = """

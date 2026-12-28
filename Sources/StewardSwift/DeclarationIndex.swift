@@ -86,7 +86,7 @@ struct DeclarationIndex: Sendable {
             return (node.is(StmtSyntax.self) || node.is(ExprSyntax.self)) && isTopLevel
         }
         return !declaration.is(IfConfigDeclSyntax.self) && (
-            declaration.is(FunctionDeclSyntax.self) || declaration.isProtocol((any DeclGroupSyntax).self)
+            node.declaredFunction != nil || declaration.isProtocol((any DeclGroupSyntax).self)
                 || node.parent?.is(MemberBlockItemSyntax.self) == true || isTopLevel
         )
     }
