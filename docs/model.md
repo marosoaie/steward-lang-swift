@@ -36,8 +36,10 @@ the run.
 
 ## `FunctionDeclaration`
 
-A `func`. Initializers, subscripts and accessors aren't functions here;
-`MemberBlock.members` has them.
+A `func`. The signature directly inside `@abi` names a symbol and does
+not declare a separate function. Local functions in a default argument
+closure are still declarations. Initializers, subscripts and accessors
+appear in `MemberBlock.members`.
 
 | Property | What it holds |
 |---|---|

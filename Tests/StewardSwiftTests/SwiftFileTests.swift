@@ -4,6 +4,12 @@ import Testing
 
 @Suite("Swift files")
 struct SwiftFileTests {
+    @Test("a function in a default argument closure is a declaration even inside an @abi signature")
+    func abiSignatureClosure() throws {
+        let file = try Sample.file("@abi(func old(x: () -> Void = { func inner() {} })) func new() {}")
+        #expect(file.functions.map(\.name) == ["new", "inner"])
+    }
+
     @Test("an @abi signature does not declare a second function")
     func abiSignature() throws {
         let file = try Sample.file("@abi(func old()) public func new() {}")
