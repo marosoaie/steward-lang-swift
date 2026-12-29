@@ -84,7 +84,10 @@ All 321 swift-syntax files: 31.8 s. All 165 swift-argument-parser files:
   second each in a debug one. Each rule parses the files it reads itself,
   so the cost adds up with the number of rules that read the same files.
   Checks that always run together on the same files can share a parse
-  inside one rule. Keep separate rules when checks need independent
+  inside one rule. Keep checks separate when their scope, exclusions,
+  severity, limits or skip behavior differ, or when one throwing should
+  leave the others running. A cache across rules would require shared
+  state, which these measurements alone do not justify.
   failure handling.
 - **The deadline.** `SwiftFile` gives a parse 2 s and 50 µs a byte. Debug
   builds read real code at 2 to 5 µs a byte (the slowest file above takes
@@ -97,6 +100,6 @@ All 321 swift-syntax files: 31.8 s. All 165 swift-argument-parser files:
   walked to check its depth and again to read the model, and the parse
   hops to a thread of its own.
 - **Debug or release.** A Dangerfile built in release reads Swift about 40
-  times faster (`SwiftFile`'s whole read; the bare parse, 56 to 71 times).
-  These timings exclude the build. The Action uses a debug build,
+  These timings exclude the build. The [Action pinned in CI](https://github.com/marosoaie/steward-action/blob/v0.3.0/action.yml)
+  builds in debug mode, so use the debug figures for that version.
   so use the debug figures when estimating its parsing cost.
