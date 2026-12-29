@@ -151,13 +151,13 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   and a first push got none. The log's last "checking" line names the
   rule and the file. The parse runs in the Dangerfile's own process, and
   nothing there contains a stack overflow: the scan is the only guard,
-  by the maintainer's choice, so a source that puts it out of step, or
+  so a source that puts it out of step, or
   nests a shape it doesn't count, can still end the run.
 - **A rule's check has no time limit.** A hostile file can make a check
   that's slower than linear take long, and the job then runs to the
   workflow's limit: six hours unless the workflow sets `timeout-minutes`.
-  Set it. That's true of every rule in Steward; a limit per rule would be
-  Steward's runner's. A check can be quadratic without looking it: the
+  Set `timeout-minutes` to bound the job as a whole.
+  A check can be quadratic without looking it. For example, the
   names a declaration declares share its attributes, its modifiers and
   its doc comment (and `var a, b: T`'s share `T`), so a check that reads
   each member's `attributes`, such as one looking for `@Published`, does
