@@ -100,5 +100,6 @@ All 321 swift-syntax files: 31.8 s. All 165 swift-argument-parser files:
   hops to a thread of its own.
 - **Debug or release.** A Dangerfile built in release reads Swift about 40
   times faster (`SwiftFile`'s whole read; the bare parse, 56 to 71 times).
-  These timings exclude the build. The [Action at v0.3.0](https://github.com/marosoaie/steward-action/blob/v0.3.0/action.yml)
-  builds in debug mode, so use the debug figures for that version.
+  These timings exclude the build. Compare them with the build mode
+  your workflow uses. SwiftPM defaults to debug unless the build
+  explicitly selects release mode.
