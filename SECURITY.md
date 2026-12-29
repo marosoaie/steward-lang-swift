@@ -157,7 +157,7 @@ hostile source it isn't bounded by itself. Measured with swift-syntax 604:
   that's slower than linear take long, and the job then runs to the
   workflow's limit: six hours unless the workflow sets `timeout-minutes`.
   Set `timeout-minutes` to bound the job as a whole.
-  Steward's runner sets no per-rule limit. This applies to every rule.
+  Steward’s runner sets no per-rule limit for any language.
   A check can be quadratic without looking it. For example, the names
   a declaration declares share its attributes, its modifiers and
   its doc comment (and `var a, b: T`'s share `T`), so a check that reads

@@ -12,6 +12,7 @@ come last in their type": written in Swift inside a
 by the compiler, and reported through Steward like any other rule. One
 product, `StewardSwift` (`Sources/StewardSwift/`), tested in
 `Tests/StewardSwiftTests/`.
+
 A rule is `Rule.swiftSource(_:in:excluding:reporting:limit:reportingSkipsAs:_:)`,
 whose check takes a `SwiftFile` (and, in its other shape, the run's
 `Log`) and returns `Finding`s. It reads each changed file through

@@ -88,7 +88,6 @@ All 321 swift-syntax files: 31.8 s. All 165 swift-argument-parser files:
   severity, limits or skip behavior differ, or when one throwing should
   leave the others running. A cache across rules would require shared
   state, which these measurements alone do not justify.
-  failure handling.
 - **The deadline.** `SwiftFile` gives a parse 2 s and 50 µs a byte. Debug
   builds read real code at 2 to 5 µs a byte (the slowest file above takes
   1.2 s, against its 13.9 s), so the margin is about ten times in a debug
@@ -100,6 +99,6 @@ All 321 swift-syntax files: 31.8 s. All 165 swift-argument-parser files:
   walked to check its depth and again to read the model, and the parse
   hops to a thread of its own.
 - **Debug or release.** A Dangerfile built in release reads Swift about 40
-  These timings exclude the build. The [Action pinned in CI](https://github.com/marosoaie/steward-action/blob/v0.3.0/action.yml)
+  times faster (`SwiftFile`'s whole read; the bare parse, 56 to 71 times).
+  These timings exclude the build. The [Action at v0.3.0](https://github.com/marosoaie/steward-action/blob/v0.3.0/action.yml)
   builds in debug mode, so use the debug figures for that version.
-  so use the debug figures when estimating its parsing cost.
