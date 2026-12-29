@@ -87,7 +87,7 @@ All 321 swift-syntax files: 31.8 s. All 165 swift-argument-parser files:
   inside one rule. Keep checks separate when their scope, exclusions,
   severity, limits, skip behavior or reported rule names differ.
   A cache across rules would require shared
-  state, which these measurements alone do not justify.
+  state, which these measurements do not justify.
 - **The deadline.** `SwiftFile` gives a parse 2 s and 50 µs a byte. Debug
   builds read real code at 2 to 5 µs a byte (the slowest file above takes
   1.2 s, against its 13.9 s), so the margin is about ten times in a debug
