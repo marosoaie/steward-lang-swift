@@ -83,8 +83,11 @@ All 321 swift-syntax files: 31.8 s. All 165 swift-argument-parser files:
   ordinary size costs milliseconds in a release build and a fraction of a
   second each in a debug one. Each rule parses the files it reads itself,
   so the cost adds up with the number of rules that read the same files.
-  A cache shared by rules would need shared state; these numbers don't
-  call for one yet.
+  Checks that always run together on the same files can share a parse
+  inside one rule. Keep checks separate when their scope, exclusions,
+  severity, limits, skip behavior or reported rule names differ.
+  A cache across rules would require shared
+  state, which these measurements do not justify.
 - **The deadline.** `SwiftFile` gives a parse 2 s and 50 µs a byte. Debug
   builds read real code at 2 to 5 µs a byte (the slowest file above takes
   1.2 s, against its 13.9 s), so the margin is about ten times in a debug
@@ -97,5 +100,7 @@ All 321 swift-syntax files: 31.8 s. All 165 swift-argument-parser files:
   hops to a thread of its own.
 - **Debug or release.** A Dangerfile built in release reads Swift about 40
   times faster (`SwiftFile`'s whole read; the bare parse, 56 to 71 times).
-  Whether steward-action should build one in release is a question for
-  steward-action and the maintainer, not settled here.
+  These timings cover reading Swift files only. Use the debug figures
+  for a default SwiftPM build, including the [build in steward-action
+  v0.3.0](https://github.com/marosoaie/steward-action/blob/v0.3.0/action.yml).
+  Compiling the Dangerfile adds time in either mode.

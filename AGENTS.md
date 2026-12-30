@@ -11,8 +11,7 @@ come last in their type": written in Swift inside a
 [Steward](https://github.com/marosoaie/swift-steward) Dangerfile, checked
 by the compiler, and reported through Steward like any other rule. One
 product, `StewardSwift` (`Sources/StewardSwift/`), tested in
-`Tests/StewardSwiftTests/`. Other languages may follow in packages of the
-same shape, `steward-lang-<language>`.
+`Tests/StewardSwiftTests/`.
 
 A rule is `Rule.swiftSource(_:in:excluding:reporting:limit:reportingSkipsAs:_:)`,
 whose check takes a `SwiftFile` (and, in its other shape, the run's
@@ -164,7 +163,9 @@ out of `/src` first so the two `.build` folders don't mix). GitHub's own
 actions are used at their major version tags, such as
 `actions/checkout@v7`, which move with each release; an action still at
 0.x, where a minor release may break, is pinned to an exact tag or a SHA:
-steward-action at `v0.3.0`. CI's token is read-only, but for
+steward-action at `v0.3.0`. When updating that pin, check the build
+mode and version link in [the performance guide](docs/performance.md).
+CI's token is read-only, but for
 `macos-tests`, whose Steward step posts the summary comment
 (`pull-requests: write`); the only other token that can write is the
 release workflow's (below).
