@@ -142,21 +142,6 @@ before enabling this workflow. The job runs code from the pull request
 with access to its token. Keep secrets out of untrusted runs.
 Save the workflow below as `.github/workflows/steward.yml`.
 
-<details>
-<summary>SwiftSyntax build time</summary>
-
-- **Build time.** swift-syntax is a large dependency, and
-  steward-action builds the Dangerfile from scratch on every run. On an
-  Ubuntu runner, the template's rules build in about half a minute, and
-  rules that build swift-syntax, as these do, in about two minutes
-  ([its README's Building](https://github.com/marosoaie/steward-action/blob/v0.3.0/README.md#building)).
-  Reading a file takes 10 to 20 MB/s in a release build, and about 40
-  times as long in a debug build, which is how steward-action builds a
-  Dangerfile: 0.2 to 0.4 MB/s ([docs/performance.md](docs/performance.md)).
-  Each rule reads its files itself.
-
-</details>
-
 <!-- README: workflow -->
 ```yaml
 name: Steward
@@ -184,11 +169,30 @@ jobs:
       - uses: marosoaie/steward-action@v0.3.0
 ```
 
+<details>
+<summary>SwiftSyntax build time</summary>
+
+- **Build time.** swift-syntax is a large dependency, and
+  steward-action builds the Dangerfile from scratch on every run. On an
+  Ubuntu runner, the template's rules build in about half a minute, and
+  rules that build swift-syntax, as these do, in about two minutes
+  ([its README's Building](https://github.com/marosoaie/steward-action/blob/v0.3.0/README.md#building)).
+  Reading a file takes 10 to 20 MB/s in a release build, and about 40
+  times as long in a debug build, which is how steward-action builds a
+  Dangerfile: 0.2 to 0.4 MB/s ([docs/performance.md](docs/performance.md)).
+  Each rule reads its files itself.
+
+</details>
+
 ## Testing a rule
 
 This smaller fixture creates a file containing just `load()`, so the
-expected failure is on **line 2**. In `Dangerfile/Tests/DangerfileTests/`,
-use `import StewardTesting`, `import Testing` and `@testable import Dangerfile`.
+expected failure is on **line 2**. Start `LoaderTests.swift` with these
+three imports, one per line, then paste the test below them.
+
+- `import StewardTesting`
+- `import Testing`
+- `@testable import Dangerfile`
 
 <!-- README: rule-test -->
 ```swift
