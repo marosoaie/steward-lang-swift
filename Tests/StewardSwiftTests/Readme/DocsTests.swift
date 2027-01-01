@@ -7,11 +7,14 @@ import Testing
 /// public property of every model type.
 @Suite("The docs")
 struct DocsTests {
-    @Test("every Swift block in docs/recipes.md is one of the repository's own rules, and every rule is in it")
-    func recipes() throws {
-        let recipes = try Document(Document.recipes)
-        try ReadmeTests.expectExamples(in: recipes, except: [])
-        try ReadmeTests.expectFences(in: recipes)
+    @Test(
+        "each guide shows its compiled Swift examples word for word, with none missing",
+        arguments: [Document.model, Document.workedRules, Document.recipes],
+    )
+    func examples(source: Document.Source) throws {
+        let document = try Document(source)
+        try ReadmeTests.expectExamples(in: document)
+        try ReadmeTests.expectFences(in: document)
     }
 
     @Test("docs/model.md has a section for each public model type, whose rows are its public properties, no more")

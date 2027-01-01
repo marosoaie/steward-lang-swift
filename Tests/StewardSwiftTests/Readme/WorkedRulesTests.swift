@@ -3,9 +3,9 @@ import StewardTesting
 import Testing
 @testable import ReadmeDangerfile
 
-/// The README's worked rules, each run on a pull request that creates a
+/// The sample rules, each run on a pull request that creates a
 /// file with what it looks for, and what it should let pass.
-@Suite("The README: worked rules")
+@Suite("The worked rules")
 struct WorkedRulesTests {
     /// The findings `rule` makes on a pull request that creates `path`.
     static func findings(_ rule: Rule, _ path: String, _ source: String) async throws -> [Finding] {
@@ -23,7 +23,7 @@ struct WorkedRulesTests {
             """
         #expect(try await Self.findings(Checks.asyncLoaders, "Sources/FeedLoader.swift", source) == [
             .failure(
-                "`load` returns `LoadResult`, so it's `async`.",
+                "`load` returns `LoadResult`. Mark it `async`.",
                 at: Location(path: "Sources/FeedLoader.swift", line: 2),
             ),
         ])
@@ -83,7 +83,7 @@ struct WorkedRulesTests {
                 at: Location(path: "Sources/Item.swift", line: 1),
             ),
         ])
-        // The gap the README names: a public extension makes the struct
+        // The gap the guide names: a public extension makes the struct
         // nested in it public, and the struct's own lines don't change.
         let exposed = try SourceChange.context(
             from: ["Sources/Feed.swift": "extension Feed {\n    struct Page {}\n}\n"],
@@ -142,7 +142,7 @@ struct WorkedRulesTests {
         #expect(try await Self.findings(Checks.documentedPublicAPI, "Sources/Feed.swift", source) == [
             .warning("Public function `reload` has no doc comment.", at: Location(path: "Sources/Feed.swift", line: 5)),
         ])
-        // The gap the README names: a public extension makes the functions
+        // The gap the guide names: a public extension makes the functions
         // in it public, and their own lines don't change.
         let exposed = try SourceChange.context(
             from: ["Sources/Feed.swift": "extension Feed {\n    func load() {}\n}\n"],

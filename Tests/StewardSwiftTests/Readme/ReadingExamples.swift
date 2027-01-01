@@ -1,13 +1,11 @@
 import StewardSwift
 import Testing
 
-/// The README's "What a rule can read": each test's body between its
-/// markers is the README's block, word for word.
-@Suite("The README: what a rule can read")
+@Suite("The model guide: what a rule can read")
 struct ReadingExamples {
     @Test("a function's name, access, effects, return type, parameters and attributes are read")
     func functions() throws {
-        // README: read-functions
+        // Model: read-functions
         let file = try SwiftFile(source: """
             public struct FeedLoader {
                 /// Loads the feed at `url`.
@@ -29,12 +27,12 @@ struct ReadingExamples {
         #expect(load.attributes.map(\.name) == ["discardableResult"])
         #expect(load.location == Location(path: "Sources/Feed/FeedLoader.swift", line: 4))
         #expect(load.lineRange == 3...6)
-        // README: end
+        // Model: end
     }
 
     @Test("a type's kind, finality, inherited types, attributes and access are read")
     func types() throws {
-        // README: read-types
+        // Model: read-types
         let file = try SwiftFile(source: """
             @MainActor
             public final class FeedModel: ObservableObject, Sendable {
@@ -47,12 +45,12 @@ struct ReadingExamples {
         #expect(model.attributes.map(\.name) == ["MainActor"])
         #expect(file.types.map(\.name) == ["FeedModel", "State"])
         #expect(file.types[1].access.description == "internal (implicit)")
-        // README: end
+        // Model: end
     }
 
     @Test("a declaration's effective access is capped by the types around it, but not by an extension")
     func effectiveAccess() throws {
-        // README: read-effective-access
+        // Model: read-effective-access
         let file = try SwiftFile(source: """
             struct Cache {
                 public func clear() {}
@@ -65,12 +63,12 @@ struct ReadingExamples {
         let (clear, warm) = (file.functions[0], file.functions[1])
         #expect(clear.access.level == .public && clear.effectiveAccess == .internal)
         #expect(warm.effectiveAccess == .public)
-        // README: end
+        // Model: end
     }
 
     @Test("a member block's members are read in order, and an extension with its conformances")
     func members() throws {
-        // README: read-members
+        // Model: read-members
         let file = try SwiftFile(source: """
             struct Feed {
                 static let shared = Feed()
@@ -91,12 +89,12 @@ struct ReadingExamples {
         #expect(extended.owner == .extension("Feed"))
         #expect(extended.inheritedTypes == ["Equatable"])
         #expect(extended.members.map(\.access.level) == [.private])
-        // README: end
+        // Model: end
     }
 
     @Test("members under #if are read in every branch, and say so")
     func conditionalMembers() throws {
-        // README: read-conditional-members
+        // Model: read-conditional-members
         let file = try SwiftFile(source: """
             struct Feed {
                 #if DEBUG
@@ -110,12 +108,12 @@ struct ReadingExamples {
         let members = file.memberBlocks[0].members
         #expect(members.map(\.name) == ["dump", "log", "refresh"])
         #expect(members.map(\.isConditional) == [true, true, false])
-        // README: end
+        // Model: end
     }
 
     @Test("a file's top-level declarations are read as members")
     func topLevelMembers() throws {
-        // README: read-top-level-members
+        // Model: read-top-level-members
         let file = try SwiftFile(source: """
             import Foundation
 
@@ -129,12 +127,12 @@ struct ReadingExamples {
         #expect(members.map(\.kind) == [.property, .typeAlias, .function])
         #expect(members.map(\.name) == ["version", "Handler", "makeFeed"])
         #expect(members.filter { $0.documentation == nil }.map(\.name) == ["Handler", "makeFeed"])
-        // README: end
+        // Model: end
     }
 
     @Test("an import's module, attributes, access, kind, path and condition are read")
     func imports() throws {
-        // README: read-imports
+        // Model: read-imports
         let file = try SwiftFile(source: """
             import Foundation
             @testable import FeedKit
@@ -148,6 +146,6 @@ struct ReadingExamples {
         #expect(file.imports[2].access == .public)
         #expect(file.imports[2].kind == "struct" && file.imports[2].path == "Models.Item")
         #expect(file.imports.map(\.isConditional) == [false, false, false, true])
-        // README: end
+        // Model: end
     }
 }

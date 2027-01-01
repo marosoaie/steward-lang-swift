@@ -145,7 +145,7 @@ struct ReadmeTests {
         #expect(try readme.block("scopes-file").text + "\n" == Self.scopesHead["Sources/Feed/Feed.swift"])
         let context = try Context.fixture(diff: diff, files: Self.scopesHead)
         for scope in SwiftSourceScope.allCases {
-            // README's privateLast, in each scope, naming what it reports.
+            // The worked privateLast rule, in each scope, naming what it reports.
             let rule = Rule.swiftSource(Checks.privateLast.name, reporting: scope) { file in
                 file.memberBlocks.flatMap { block in
                     block.members.drop { $0.access.level != .private }.filter { $0.access.level != .private }
@@ -190,7 +190,7 @@ struct ReadmeTests {
         let range = try #require(own.firstMatch(of: /swift-syntax\.git", "([0-9.]+)"\.\.<"([0-9.]+)"/))
         #expect(readme.contains("`\(range.1)`") && readme.contains("`\(range.2)`"))
         let minor = try #require(steward.firstMatch(of: /from: "([0-9]+\.[0-9]+)\.[0-9]+"/))
-        #expect(readme.contains("(\(minor.1) for now)"))
+        #expect(readme.contains("uses Steward \(minor.1).x."))
         // And this package's: the requirement the prose quotes, and the
         // release it and SECURITY.md say is current, are the manifest's.
         // The Release workflow checks the manifest against the version.

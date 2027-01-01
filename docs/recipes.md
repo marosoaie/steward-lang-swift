@@ -8,7 +8,7 @@ the pull requests that change it: word for word, as `DocsTests` holds
 this page to `Dangerfile/Sources`.
 
 Each is a static property of the Dangerfile, listed in its `rules`, as in
-the [README](../README.md#worked-rules), whose worked rules are recipes too.
+the [worked rules](worked-rules.md).
 Their patterns cover the package's own `Sources/` and `Tests/`; the
 Dangerfile's files and the benchmark are left out, but for the literal
 rule, which reads every Swift file a pull request changes.
@@ -47,7 +47,7 @@ is missed when only the extension's header changes, as is a requirement
 of a protocol that becomes public, and a declaration whose doc comment is
 deleted from above a blank line that stays; `.changedTypes`
 would catch that, but would report every top-level public type whenever
-its file changed (the README's [worked rules](../README.md#worked-rules)
+its file changed (the [worked rules](worked-rules.md)
 weigh the same choice):
 
 <!-- Recipe: documented-public-api -->
