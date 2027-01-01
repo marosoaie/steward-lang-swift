@@ -61,13 +61,15 @@ A finding without a line survives every scope.
 ## Setting up
 
 Use Swift 6.2 or later on Linux or macOS 26+, Git 2.41+ and `xargs -0`.
-For a new package, create these files at the root of your repository.
+For a new package, create the first three files under your repository
+root. The workflow is optional for local checks.
 
 | File | Contents |
 | --- | --- |
 | `Dangerfile/Package.swift` | The manifest below |
 | `Dangerfile/Sources/Dangerfile/Checks.swift` | The complete Dangerfile above |
 | `Dangerfile/Tests/DangerfileTests/LoaderTests.swift` | The [test and imports](#testing-a-rule) below |
+| `.github/workflows/steward.yml` | [GitHub Actions workflow](#run-on-github-actions) for pull requests |
 
 If you already use [Steward's starter package](https://github.com/marosoaie/swift-steward/blob/main/docs/quickstart.md#1-add-the-dangerfile-package),
 add the `steward-lang-swift` dependency and `StewardSwift` product to
@@ -111,24 +113,27 @@ resolves one Steward version for both. Check compatibility before updating
 either minor version.
 
 The supported swift-syntax range is `602.0.0` up to, but excluding,
-`605.0.0`. A parser older than the source syntax can report errors even
-when your compiler accepts the file. Check `Dangerfile/Package.resolved`
-and commit it for reproducible builds.
+`605.0.0`. SwiftPM normally selects the newest compatible version.
+If a file compiles but the rule reports syntax errors, check the
+`swift-syntax` version in `Dangerfile/Package.resolved`. Make sure the
+parser understands the syntax you use. For example, Swift 6.4 syntax
+may need swift-syntax 604 even if another dependency pins 602.
+Commit the resolved file for reproducible builds.
 
-<details>
-<summary>Run on GitHub Actions and plan for SwiftSyntax build time</summary>
+### Run on GitHub Actions
 
 Review the [security model](https://github.com/marosoaie/swift-steward/blob/main/docs/quickstart.md#security-model)
 before enabling this workflow. The job runs code from the pull request
-with access to its token. Keep secrets out of untrusted runs.
+with access to its token. Keep secrets out of untrusted runs. Save the workflow below as `.github/workflows/steward.yml`.
 
-- **It costs build time.** swift-syntax is a large dependency, and
+<details>
+<summary>Workflow and SwiftSyntax build time</summary>
+
+- **Build time.** swift-syntax is a large dependency, and
   steward-action builds the Dangerfile from scratch on every run. On an
   Ubuntu runner, the template's rules build in about half a minute, and
   rules that build swift-syntax, as these do, in about two minutes
   ([its README's Building](https://github.com/marosoaie/steward-action/blob/v0.3.0/README.md#building)).
-  Commit `Dangerfile/Package.resolved`, so that every run builds the same
-  versions.
   Reading a file takes 10 to 20 MB/s in a release build, and about 40
   times as long in a debug build, which is how steward-action builds a
   Dangerfile: 0.2 to 0.4 MB/s ([docs/performance.md](docs/performance.md)).
@@ -337,9 +342,10 @@ an unclosed `{` before an `#else`.
 
 </details>
 
-**Refusals always fail.** The parser can refuse a file for safety even
-when skips are warnings. [Parser safeguards](SECURITY.md#what-swiftfile-does)
-explain the bounds.
+**Refusals always fail.** `SwiftFile` refuses a file if it exceeds
+nesting limits, contains a construct it cannot safely parse or takes
+too long to read. Setting skips to warnings does not change this.
+See [parser safeguards](SECURITY.md#what-swiftfile-does) for the limits.
 
 > Rule “Async loaders” couldn't read `Sources/Feed/Matrix.swift`. Line 1 nests `[` too deeply, or too often, for the Swift parser to read in bounded time. Split the nested arrays into named constants.
 
