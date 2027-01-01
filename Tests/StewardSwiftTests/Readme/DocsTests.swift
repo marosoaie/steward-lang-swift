@@ -13,7 +13,7 @@ struct DocsTests {
     )
     func examples(source: Document.Source) throws {
         let document = try Document(source)
-        try ReadmeTests.expectExamples(in: document)
+        try ReadmeTests.expectExamples(in: document, except: [])
         try ReadmeTests.expectFences(in: document)
     }
 

@@ -120,14 +120,30 @@ parser understands the syntax you use. For example, Swift 6.4 syntax
 may need swift-syntax 604 even if another dependency pins 602.
 Commit the resolved file for reproducible builds.
 
+### Run locally
+
+From the repository root, run `swift test --package-path Dangerfile`
+to check the fixture. Then check your branch's committed changes.
+
+```sh
+swift run --package-path Dangerfile Dangerfile --base origin/main
+```
+
+Replace `origin/main` with your base branch. Make sure the checkout has
+the merge base. A local run prints the summary without posting. If your
+working tree contains the fix but the failure persists, commit the fix
+and rerun. [Steward's dry run guide](https://github.com/marosoaie/swift-steward/blob/main/docs/quickstart.md#a-dry-run)
+covers other base branches and repository settings.
+
 ### Run on GitHub Actions
 
 Review the [security model](https://github.com/marosoaie/swift-steward/blob/main/docs/quickstart.md#security-model)
 before enabling this workflow. The job runs code from the pull request
-with access to its token. Keep secrets out of untrusted runs. Save the workflow below as `.github/workflows/steward.yml`.
+with access to its token. Keep secrets out of untrusted runs.
+Save the workflow below as `.github/workflows/steward.yml`.
 
 <details>
-<summary>Workflow and SwiftSyntax build time</summary>
+<summary>SwiftSyntax build time</summary>
 
 - **Build time.** swift-syntax is a large dependency, and
   steward-action builds the Dangerfile from scratch on every run. On an
@@ -138,6 +154,8 @@ with access to its token. Keep secrets out of untrusted runs. Save the workflow 
   times as long in a debug build, which is how steward-action builds a
   Dangerfile: 0.2 to 0.4 MB/s ([docs/performance.md](docs/performance.md)).
   Each rule reads its files itself.
+
+</details>
 
 <!-- README: workflow -->
 ```yaml
@@ -165,8 +183,6 @@ jobs:
       - uses: actions/checkout@v7
       - uses: marosoaie/steward-action@v0.3.0
 ```
-
-</details>
 
 ## Testing a rule
 
@@ -203,8 +219,7 @@ func asyncLoaders() async throws {
 }
 ```
 
-Run `swift test --package-path Dangerfile` from the repository root.
-For a parser-only test, use `SwiftFile(source:path:)` directly.
+[Run the fixture locally](#run-locally). For a parser-only test, use `SwiftFile(source:path:)` directly.
 See [testing rules](https://github.com/marosoaie/swift-steward/blob/main/docs/rule-tests.md)
 for more fixture options.
 
