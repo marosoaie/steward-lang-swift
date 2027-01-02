@@ -15,7 +15,7 @@ struct Checks: Dangerfile {
     static let asyncLoaders = Rule.swiftSource("Async loaders") { file in
         file.functions
             .filter { $0.returnType == "LoadResult" && !$0.isAsync }
-            .map { .failure("\(Markdown.codeSpan($0.name)) returns `LoadResult`, so it's `async`.", at: $0.location) }
+            .map { .failure("\(Markdown.codeSpan($0.name)) returns `LoadResult`. Mark it `async`.", at: $0.location) }
     }
 }
 // README: end

@@ -5,8 +5,9 @@ holds. Every value has a `location` for a finding's `at:`. Values that
 hold a syntax node are `Sendable` only, and have no memberwise
 initializer, since their fields would disagree with their node if set by
 hand; the others are `Hashable`, with public memberwise initializers, for
-tests. The [README](../README.md#what-a-rule-can-read) has an example of
-each, and each declaration's doc comment has the corners.
+tests. The examples below are test bodies compiled with `import StewardSwift`
+and `import Testing`. See the [README](../README.md#what-a-rule-can-read)
+for a guide to the collections.
 
 A raw node (`syntax`) follows swift-syntax's version, not this package's.
 `StewardSwift` re-exports `SwiftSyntax`, so its types need no import.
@@ -34,6 +35,28 @@ whose lines follow `#sourceLocation`: a pull request's file chooses the
 line there, and one near `Int.max` overflows its arithmetic and crashes
 the run.
 
+### Top-level declarations
+
+A file's top level is read as a block's members are, so a global `let`
+or `var` and a `typealias`, which no other list holds, are there too:
+
+<!-- Model: read-top-level-members -->
+```swift
+let file = try SwiftFile(source: """
+    import Foundation
+
+    /// The feed's version.
+    public let version = "2.1"
+    public typealias Handler = (Feed) -> Void
+    func makeFeed() -> Feed { Feed() }
+    extension Feed {}
+    """, path: "Sources/Feed/Globals.swift")
+let members = file.topLevelMembers
+#expect(members.map(\.kind) == [.property, .typeAlias, .function])
+#expect(members.map(\.name) == ["version", "Handler", "makeFeed"])
+#expect(members.filter { $0.documentation == nil }.map(\.name) == ["Handler", "makeFeed"])
+```
+
 ## `FunctionDeclaration`
 
 A `func`. The signature directly inside `@abi` names a symbol and does
@@ -58,6 +81,37 @@ appear in `MemberBlock.members`.
 | `lineRange` | From its first attribute or modifier to its closing brace. |
 | `signature` | Its `FunctionSignature`, what it says to callers, as a value that compares. |
 | `syntax` | Its `FunctionDeclSyntax`. |
+
+### Functions
+
+<!-- Model: read-functions -->
+```swift
+let file = try SwiftFile(source: """
+    public struct FeedLoader {
+        /// Loads the feed at `url`.
+        @discardableResult
+        public static func load(from url: URL, retries: Int = 3) async throws(LoadError) -> LoadResult {
+            try await fetch(url, retries: retries)
+        }
+    }
+    """, path: "Sources/Feed/FeedLoader.swift")
+let load = file.functions[0]
+#expect(load.name == "load")
+#expect(load.access.level == .public && load.access.isExplicit)
+#expect(load.isStatic && load.isAsync && load.isThrowing)
+#expect(load.signature.thrownType == "LoadError")
+#expect(load.returnType == "LoadResult")
+#expect(load.parameters.map(\.label) == ["from", "retries"])
+#expect(load.parameters.map(\.type) == ["URL", "Int"])
+#expect(load.parameters[1].defaultValue == "3")
+#expect(load.attributes.map(\.name) == ["discardableResult"])
+#expect(load.location == Location(path: "Sources/Feed/FeedLoader.swift", line: 4))
+#expect(load.lineRange == 3...6)
+```
+
+`signature` holds the declaration's parts as values (name, generic
+parameters and requirements, parameters, effects, return type, `static`
+and access), so two functions compare by what they declare.
 
 ## `FunctionSignature`
 
@@ -118,6 +172,24 @@ A struct, class, enum, actor or protocol (`kind`, a `TypeDeclaration.Kind`).
 | `lineRange` | From its first attribute or modifier to its closing brace. |
 | `syntax` | Its declaration's node. |
 
+### Types
+
+<!-- Model: read-types -->
+```swift
+let file = try SwiftFile(source: """
+    @MainActor
+    public final class FeedModel: ObservableObject, Sendable {
+        enum State { case idle, loading }
+    }
+    """, path: "Sources/Feed/FeedModel.swift")
+let model = file.types[0]
+#expect(model.kind == .class && model.isFinal)
+#expect(model.inheritedTypes == ["ObservableObject", "Sendable"])
+#expect(model.attributes.map(\.name) == ["MainActor"])
+#expect(file.types.map(\.name) == ["FeedModel", "State"])
+#expect(file.types[1].access.description == "internal (implicit)")
+```
+
 ## `MemberBlock`
 
 A type's or an extension's braces, with what they hold in source order:
@@ -135,6 +207,35 @@ what a rule about order reads.
 | `location` | The line of the owner's name, or of the extended type. |
 | `lineRange` | The owner's lines. |
 | `syntax` | Its `MemberBlockSyntax`, whose parent is the owner's declaration. |
+
+### Member blocks and members
+
+A member block is a type's or an extension's braces, with its members in
+source order, for rules about order and about what an extension adds.
+
+<!-- Model: read-members -->
+```swift
+let file = try SwiftFile(source: """
+    struct Feed {
+        static let shared = Feed()
+        var items: [Item] = []
+        init() {}
+        func refresh() {}
+    }
+
+    extension Feed: Equatable {
+        private func merge(_ other: Feed) {}
+    }
+    """, path: "Sources/Feed/Feed.swift")
+let (feed, extended) = (file.memberBlocks[0], file.memberBlocks[1])
+#expect(feed.members.map(\.kind) == [.property, .property, .initializer, .function])
+#expect(feed.members.map(\.name) == ["shared", "items", "init", "refresh"])
+#expect(feed.members.map(\.isStatic) == [true, false, false, false])
+#expect(feed.members[1].syntax.is(VariableDeclSyntax.self))
+#expect(extended.owner == .extension("Feed"))
+#expect(extended.inheritedTypes == ["Equatable"])
+#expect(extended.members.map(\.access.level) == [.private])
+```
 
 ## `Member`
 
@@ -163,6 +264,27 @@ A `Member.Property` holds a property's details as written:
 - `type`, the `TypeName` it writes. It's nil when the type is inferred or the name is in a tuple pattern; in `var a, b: Int`, `a` has `Int`.
 - `initialValue`, its value's spelling, or nil.
 
+### Members under `#if`
+
+Every branch is read, since which one builds depends on the build:
+
+<!-- Model: read-conditional-members -->
+```swift
+let file = try SwiftFile(source: """
+    struct Feed {
+        #if DEBUG
+        func dump() {}
+        #else
+        func log() {}
+        #endif
+        func refresh() {}
+    }
+    """, path: "Sources/Feed/Feed.swift")
+let members = file.memberBlocks[0].members
+#expect(members.map(\.name) == ["dump", "log", "refresh"])
+#expect(members.map(\.isConditional) == [true, true, false])
+```
+
 ## `Import`
 
 | Property | What it holds |
@@ -174,6 +296,25 @@ A `Member.Property` holds a property's details as written:
 | `access` | The access level it writes out, such as `public` in `public import`, or nil. |
 | `isConditional` | Whether it's inside an `#if`. |
 | `location` | The line of the `import` keyword. |
+
+### Imports
+
+<!-- Model: read-imports -->
+```swift
+let file = try SwiftFile(source: """
+    import Foundation
+    @testable import FeedKit
+    public import struct Models.Item
+    #if canImport(UIKit)
+    import UIKit
+    #endif
+    """, path: "Tests/FeedTests/FeedTests.swift")
+#expect(file.imports.map(\.module) == ["Foundation", "FeedKit", "Models", "UIKit"])
+#expect(file.imports[1].attributes.map(\.name) == ["testable"])
+#expect(file.imports[2].access == .public)
+#expect(file.imports[2].kind == "struct" && file.imports[2].path == "Models.Item")
+#expect(file.imports.map(\.isConditional) == [false, false, false, true])
+```
 
 ## `TypeName`
 
@@ -190,6 +331,31 @@ A string literal is one, so `returnType == "LoadResult"` reads as it says.
 |---|---|
 | `level` | An `AccessLevel.Level`, ordered from `.private` to `.open`, so `>= .public` reads as it says. |
 | `isExplicit` | Whether the declaration writes it out. One that doesn't has the level Swift gives it where it stands, read from the source alone. |
+
+### Effective access
+
+A declaration's `effectiveAccess` is its level capped by the types
+around it in the file, or `private` in a function's body: what a rule
+about public API reads. An `open` class nested in a `public` type stays
+`open`, since a client can still subclass it. An extension doesn't cap
+what it holds, since the type it extends may be declared in another
+file:
+
+<!-- Model: read-effective-access -->
+```swift
+let file = try SwiftFile(source: """
+    struct Cache {
+        public func clear() {}
+    }
+
+    extension Cache {
+        public func warm() {}
+    }
+    """, path: "Sources/Feed/Cache.swift")
+let (clear, warm) = (file.functions[0], file.functions[1])
+#expect(clear.access.level == .public && clear.effectiveAccess == .internal)
+#expect(warm.effectiveAccess == .public)
+```
 
 ## `SwiftSourceScope`
 

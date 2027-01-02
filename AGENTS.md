@@ -265,13 +265,16 @@ tests that need it. The same corpus checks the scopes' index against a
 search of every unit, and a finding at each model value's location
 against a change to its lines.
 
-README.md's examples are compiled and run: each Swift block is the text
+README.md, docs/model.md and docs/worked-rules.md have compiled examples.
+For the README, each Swift block is the text
 between `// README: <name>` and `// README: end` in
 `Tests/ReadmeDangerfile` (the README's Dangerfile and worked rules, an
 executable target that isn't a product) or `Tests/StewardSwiftTests/Readme`,
 named by the `<!-- README: <name> -->` line before it, and `ReadmeTests`
 fails when the two differ, when a block has no example, or when an
-example isn't shown. It also runs the Dangerfile and holds the comment the
+example isn't shown. `DocsTests` applies the same checks to `Model`
+markers in docs/model.md and `WorkedRule` markers in docs/worked-rules.md.
+`ReadmeTests` also runs the Dangerfile and holds the comment the
 README shows to what it prints, the scopes' table to what each scope
 keeps on the diff shown (which git writes), the quoted skip and refusal
 to the rule's, and the manifest to this package's Steward requirement and

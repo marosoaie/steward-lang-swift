@@ -4,7 +4,7 @@ import Foundation
 /// its fenced blocks, each named by the `<!-- Marker: name -->` line before
 /// it, and the examples, named by the `// Marker: name` and
 /// `// Marker: end` lines around them, where the marker is the document's
-/// own: `README` for README.md, `Recipe` for docs/recipes.md.
+/// own, such as `Model` for docs/model.md.
 struct Document {
     /// Which document, its marker, and where its examples are.
     struct Source {
@@ -17,6 +17,16 @@ struct Document {
         path: "README.md",
         marker: "README",
         exampleDirectories: ["Tests/ReadmeDangerfile", "Tests/StewardSwiftTests/Readme"],
+    )
+    static let model = Source(
+        path: "docs/model.md",
+        marker: "Model",
+        exampleDirectories: ["Tests/StewardSwiftTests/Readme"],
+    )
+    static let workedRules = Source(
+        path: "docs/worked-rules.md",
+        marker: "WorkedRule",
+        exampleDirectories: ["Tests/ReadmeDangerfile"],
     )
     /// The recipes are this repository's own Dangerfile's rules, which its
     /// own package compiles and tests.

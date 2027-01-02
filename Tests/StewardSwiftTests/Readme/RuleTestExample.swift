@@ -28,7 +28,7 @@ struct RuleTestExample {
         )
         #expect(try await Checks.asyncLoaders.evaluate(context) == [
             .failure(
-                "`load` returns `LoadResult`, so it's `async`.",
+                "`load` returns `LoadResult`. Mark it `async`.",
                 at: Location(path: "Sources/Feed/FeedLoader.swift", line: 2),
             ),
         ])
